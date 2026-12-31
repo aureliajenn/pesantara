@@ -1,0 +1,14 @@
+@import "tailwindcss";
+
+@theme {
+  --color-background: #ffffff;
+  --color-foreground: #1d1d1f;
+  --color-primary: #0071e3;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Inter Variable", sans-serif;
+}
+
+body {
+  background: var(--color-background);
+  color: var(--color-foreground);
+  font-family: var(--font-sans);
+}
