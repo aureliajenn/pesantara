@@ -143,6 +143,8 @@ export type AnswerCard = {
 };
 
 export type OrderReply = {
+  // Missing for a question or an answer that sales edits.
+  orderNumber?: string;
   body: string;
   orderTotal: number;
   offers: { sku: string; itemName: string; text: string }[];
@@ -197,4 +199,45 @@ export type AgentConversation = {
   unreadCount: number;
   messages: Message[];
   orders: AgentOrder[];
+};
+
+export type OrderLine = {
+  sku: string;
+  itemName: string;
+  quantity: number;
+  unitPrice: number;
+  offerDiscount: number;
+  // After the offer discount.
+  amount: number;
+};
+
+export type Order = {
+  orderNumber: string;
+  customerId: string;
+  customerName: string;
+  channel: Channel;
+  lines: OrderLine[];
+  subtotal: number;
+  discountPercent: number;
+  discountAmount: number;
+  total: number;
+  note: string | null;
+  shippingStatus: ShippingStatus;
+  shippedAt: string | null;
+  receivedAt: string | null;
+  cancelReason: string | null;
+  orderedAt: string;
+  approvedBy: string;
+};
+
+export type ShopOrderSummary = {
+  customerId: string;
+  customerName: string;
+  discountPercent: number;
+  orderCount: number;
+  lastOrderedAt: string;
+  // Cancelled orders are left out of the amounts.
+  total: number;
+  shopDiscountTotal: number;
+  offerDiscountTotal: number;
 };

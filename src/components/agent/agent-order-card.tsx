@@ -1,5 +1,5 @@
 import { AmountRow } from "@/components/chat/amount-row";
-import { SHIPPING_STATUS } from "@/components/chat/shipping-status";
+import { SHIPPING_STATUS } from "@/components/orders/shipping-status";
 import { formatRupiah } from "@/lib/format";
 import type { AgentOrder } from "@/lib/types";
 
