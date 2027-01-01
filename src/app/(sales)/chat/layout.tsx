@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { ChatList } from "@/components/chat/chat-list";
-import { ChatPanes } from "@/components/chat/chat-panes";
+import { ListPanes } from "@/components/layout/list-panes";
 import { ReloadButton } from "@/components/ui/reload-button";
 import { ErrorState, LoadingState } from "@/components/ui/states";
 import { getChats } from "@/lib/mock-data/chats";
@@ -24,7 +24,9 @@ async function ChatListLoader() {
 
 export default function ChatLayout({ children }: { children: React.ReactNode }) {
   return (
-    <ChatPanes
+    <ListPanes
+      title="Chat"
+      listLabel="Daftar chat"
       list={
         <Suspense fallback={<LoadingState label="Memuat daftar chat…" className="px-4" />}>
           <ChatListLoader />
@@ -33,6 +35,6 @@ export default function ChatLayout({ children }: { children: React.ReactNode }) 
     >
       <AutoRefresh />
       {children}
-    </ChatPanes>
+    </ListPanes>
   );
 }
