@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   formatChatDay,
   formatChatTime,
+  formatDayInSentence,
   formatDate,
   formatDuration,
   formatRupiah,
@@ -53,5 +54,14 @@ describe("formatDuration", () => {
   it("menampilkan detik dengan satu angka di belakang koma", () => {
     expect(formatDuration(3100)).toBe("3,1 dtk");
     expect(formatDuration(60_000)).toBe("60,0 dtk");
+  });
+});
+
+describe("formatDayInSentence", () => {
+  const now = new Date("2027-01-01T05:00:00Z");
+
+  it("menulis hari dengan huruf kecil dan nama bulan dengan huruf besar", () => {
+    expect(formatDayInSentence("2026-12-31T05:00:00Z", now)).toBe("kemarin");
+    expect(formatDayInSentence("2026-12-15T05:00:00Z", now)).toBe("15 Desember 2026");
   });
 });

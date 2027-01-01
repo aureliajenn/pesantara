@@ -83,6 +83,34 @@ export async function registerShop(
   return { token: createSession("agent", id) };
 }
 
+export function getShopPhone(shopId: string) {
+  return getAccounts().shops.find((shop) => shop.id === shopId)?.phone ?? null;
+}
+
+// Made by sales. Returns false when the phone number belongs to another shop.
+export function createShopAccount(shop: AgentShop, phone: string, password: string) {
+  const { shops } = getAccounts();
+  if (shops.some((other) => other.phone === phone || other.id === shop.id)) return false;
+  shops.push({ ...shop, phone, password: hashPassword(password) });
+  return true;
+}
+
+// Whoever is signed in with the old password has to sign in again.
+export function resetShopPassword(shopId: string, password: string) {
+  const { shops, sessions } = getAccounts();
+  const shop = shops.find((other) => other.id === shopId);
+  if (!shop) return false;
+  shop.password = hashPassword(password);
+  for (const [token, { role, accountId }] of sessions) {
+    if (role === "agent" && accountId === shopId) sessions.delete(token);
+  }
+  return true;
+}
+
+export function isShopNameTaken(name: string) {
+  return getAccounts().shops.some((shop) => shop.name.toLowerCase() === name.toLowerCase());
+}
+
 export async function findSalesUser(token: string): Promise<SalesUser | null> {
   const { sales, sessions } = getAccounts();
   const session = sessions.get(token);
