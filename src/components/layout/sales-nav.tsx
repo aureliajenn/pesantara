@@ -101,7 +101,7 @@ export function SalesSidebar({ user, unreadShops = 0 }: SalesNavProps) {
 
 export function SalesTopBar() {
   return (
-    <header className="flex h-13 shrink-0 items-center justify-between border-b border-border bg-surface pr-2 pl-4 lg:hidden">
+    <header className="flex h-13 shrink-0 items-center justify-between border-b border-border bg-surface pr-2 pl-4 group-has-data-conversation/shell:hidden lg:hidden">
       <LogoLink />
       <Link href="/" className={`${SIDE_LINK} [&_svg]:text-danger`}>
         <LogOutIcon />
@@ -120,7 +120,7 @@ export function SalesBottomNav({ unreadShops = 0 }: Pick<SalesNavProps, "unreadS
     <>
       <nav
         aria-label="Menu utama"
-        className="fixed inset-x-3 bottom-3 z-10 flex rounded-full bg-surface p-1 shadow-popup lg:hidden"
+        className="fixed inset-x-3 bottom-3 z-10 flex rounded-full bg-surface p-1 shadow-popup group-has-data-conversation/shell:hidden lg:hidden"
       >
         {MOBILE_ITEMS.map(({ href, label, Icon }) => (
           <Link
