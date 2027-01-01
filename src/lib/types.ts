@@ -41,4 +41,45 @@ export type Conversation = {
   discountPercent: number;
   unreadCount: number;
   messages: Message[];
+  orderCard: OrderCard | null;
+};
+
+export type StockWarning =
+  | { type: "OUT_OF_STOCK"; requested: number }
+  | { type: "LOW_STOCK"; requested: number; available: number }
+  | { type: "SHARED_STOCK"; customerName: string; quantity: number; remaining: number };
+
+export type OrderCardLine = {
+  sku: string;
+  itemName: string;
+  quantity: number;
+  unitPrice: number;
+  // Before the offer discount.
+  amount: number;
+  offerDiscount: { percent: number; amount: number } | null;
+  freeStock: number;
+  customerWords: string;
+  learnedTerm: string | null;
+  warnings: StockWarning[];
+};
+
+export type OrderCardOffer = {
+  sku: string;
+  itemName: string;
+  discountPercent: number;
+  reason: string;
+  daysInWarehouse: number;
+  validUntil: string;
+  unitPrice: number;
+  offerPrice: number;
+};
+
+export type OrderCard = {
+  lines: OrderCardLine[];
+  note: string | null;
+  subtotal: number;
+  discountAmount: number;
+  total: number;
+  offers: OrderCardOffer[];
+  termToRemember: { term: string; productName: string } | null;
 };

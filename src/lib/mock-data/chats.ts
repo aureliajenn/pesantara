@@ -1,3 +1,4 @@
+import { getOrderCard } from "@/lib/mock-data/order-cards";
 import type {
   Channel,
   ChatSummary,
@@ -65,6 +66,15 @@ const CHATS: MockChat[] = [
     unread: 1,
     channel: "WHATSAPP",
     messages: [["customer", 9, "Pagi, minta sprei melati biru king 10 sama mawar biru queen 20"]],
+  },
+  {
+    id: "kamboja",
+    name: "Toko Kamboja",
+    discount: 3,
+    label: "ORDER",
+    status: "WAITING_APPROVAL",
+    unread: 0,
+    messages: [["customer", 13, "Kak, mawar king 6 lagi ya, sama bedcover senja queen 3"]],
   },
   {
     id: "cempaka",
@@ -216,6 +226,7 @@ export async function getConversation(customerId: string): Promise<Conversation 
     discountPercent: chat.discount,
     unreadCount: chat.unread,
     messages: [...chat.messages],
+    orderCard: chat.status === "WAITING_APPROVAL" ? getOrderCard(chat.id) : null,
   };
 }
 
