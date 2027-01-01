@@ -529,6 +529,11 @@ function answerCardFor(chat: StoredChat) {
   return isWaiting(chat, "QUESTION") ? buildAnswerCard(chat) : null;
 }
 
+// A shop can stop promotions while the reply still waits for sales.
+function orderReplyFor({ id, orderReply }: StoredChat): OrderReply | null {
+  return orderReply && !acceptsPromotions(id) ? { ...orderReply, offers: [] } : orderReply;
+}
+
 function pastOrdersFor(chat: StoredChat): PastOrder[] {
   return listShopOrders(chat.id).map(
     ({ orderNumber, lines, total, shippingStatus, orderedAt }) => ({
@@ -604,7 +609,7 @@ export async function getConversation(customerId: string): Promise<Conversation 
     changeCard: changeCardFor(chat),
     manualReason: isWaiting(chat, "MANUAL") ? chat.manualReason : null,
     outcomes: chat.outcomes.map(currentOutcome),
-    orderReply: chat.orderReply,
+    orderReply: orderReplyFor(chat),
     steps: chat.steps.filter((step) => Date.parse(step.at) <= Date.now()),
     pastOrders: pastOrdersFor(chat),
   };
@@ -829,12 +834,13 @@ export async function sendOrderReply(
   const chat = findChat(customerId);
   if (!chat) throw new Error("Chat not found");
   if (chat.messages.some((message) => message.id === messageId)) return;
-  if (!chat.orderReply) throw new Error("Reply already handled");
-  const offers = chat.orderReply.offers.filter((offer) => offerSkus.includes(offer.sku));
+  const reply = orderReplyFor(chat);
+  if (!reply) throw new Error("Reply already handled");
+  const offers = reply.offers.filter((offer) => offerSkus.includes(offer.sku));
   const text = [body, ...offers.map((offer) => offer.text)].join("\n\n");
   await addSalesReply(customerId, messageId, text);
   for (const offer of offers) {
-    addSentOffer(customerId, offer, messageId, chat.orderReply.orderNumber ?? "pesanan");
+    addSentOffer(customerId, offer, messageId, reply.orderNumber ?? "pesanan");
   }
   chat.orderReply = null;
 }
