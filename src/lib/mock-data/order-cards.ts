@@ -287,34 +287,49 @@ export function buildOrderReply(card: OrderCard, shop: Shop): OrderReply {
   };
 }
 
+function withoutNegation(note: string) {
+  return note.toLowerCase().replace(/\b(bukan|jangan)\s+(yang\s+)?\S+/g, "");
+}
+
+function matchingWords(note: string, sku: string) {
+  const words: string[] = withoutNegation(note).match(/[a-z]+/g) ?? [];
+  return CATALOG[sku].name
+    .toLowerCase()
+    .split(" ")
+    .filter((word) => words.includes(word)).length;
+}
+
+// The item that fits the note best, preferring items close to the current one.
+export function findItem(note: string, currentSku?: string, taken: string[] = []) {
+  const current = currentSku ? CATALOG[currentSku].name.split(" ") : [];
+  const rank = (sku: string) =>
+    matchingWords(note, sku) * 10 +
+    CATALOG[sku].name.split(" ").filter((word) => current.includes(word)).length;
+  return Object.keys(CATALOG)
+    .filter((sku) => !taken.includes(sku) && matchingWords(note, sku) > 0)
+    .sort((a, b) => rank(b) - rank(a))[0];
+}
+
+export function getItem(sku: string) {
+  const { name, price } = CATALOG[sku];
+  return { name, price, freeStock: freeStock(sku) };
+}
+
+export function hasOrderDraft(customerId: string) {
+  return agentDraft(customerId) !== undefined;
+}
+
 // Imitates the agent: reads a product, a size and an amount from the note and changes one line.
 export function redraftWithNote(customerId: string, note: string) {
   const draft = getDraft(customerId);
   if (!draft) return;
-  const wanted = note.toLowerCase().replace(/\b(bukan|jangan)\s+(yang\s+)?\S+/g, "");
-  const words: string[] = wanted.match(/[a-z]+/g) ?? [];
-  const amount = Number(wanted.match(/\b\d+\b/)?.[0]);
-  const score = (sku: string) =>
-    CATALOG[sku].name
-      .toLowerCase()
-      .split(" ")
-      .filter((word) => words.includes(word)).length;
-
+  const amount = Number(withoutNegation(note).match(/\b\d+\b/)?.[0]);
+  const score = (sku: string) => matchingWords(note, sku);
   const target = draft.lines.reduce((best, line) =>
     score(line.sku) > score(best.sku) ? line : best,
   );
-  const similarity = (sku: string) => {
-    const current = CATALOG[target.sku].name.split(" ");
-    return CATALOG[sku].name.split(" ").filter((word) => current.includes(word)).length;
-  };
   const taken = draft.lines.filter((line) => line !== target).map((line) => line.sku);
-  const sku = Object.keys(CATALOG)
-    .filter((candidate) => !taken.includes(candidate))
-    .reduce((best, candidate) => {
-      const difference =
-        score(candidate) * 10 + similarity(candidate) - score(best) * 10 - similarity(best);
-      return difference > 0 ? candidate : best;
-    }, target.sku);
+  const sku = findItem(note, target.sku, taken) ?? target.sku;
 
   const lines = draft.lines.map((line): DraftLine => {
     if (line !== target) return line;

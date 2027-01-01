@@ -45,6 +45,9 @@ export type Conversation = {
   staleDrafts: StaleDraft[];
   orderCard: OrderCard | null;
   questionCard: QuestionCard | null;
+  answerCard: AnswerCard | null;
+  // Why sales must handle the chat without a draft.
+  manualReason: string | null;
   orderOutcome: OrderOutcome | null;
   orderReply: OrderReply | null;
 };
@@ -105,6 +108,7 @@ export type OrderEdit = {
 export type ShippingStatus = "PREPARING" | "SHIPPED" | "RECEIVED" | "CANCELLED";
 
 export type OrderOutcome = {
+  label: RequestLabel;
   lines: { itemName: string; quantity: number }[];
   total: number;
   closedBy: string;
@@ -112,7 +116,7 @@ export type OrderOutcome = {
 } & (
   | { status: "APPROVED"; orderNumber: string; shippingStatus: ShippingStatus }
   | { status: "REJECTED"; reason: string }
-  | { status: "NO_REPLY" }
+  | { status: "ANSWERED" | "NO_REPLY" }
 );
 
 export type StaleDraft = {
@@ -125,6 +129,15 @@ export type StaleDraft = {
 export type QuestionCard = {
   unclear: string[];
   question: string;
+};
+
+export type AnswerCard = {
+  title: string;
+  facts: { label: string; value: string; source: string }[];
+  missing: string | null;
+  // Null when the system has no data to answer with.
+  answer: string | null;
+  replyNeeded: boolean;
 };
 
 export type OrderReply = {

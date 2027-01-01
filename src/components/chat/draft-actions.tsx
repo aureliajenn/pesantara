@@ -8,26 +8,28 @@ import { Button } from "@/components/ui/button";
 
 const REJECT_REASONS = ["Spam", "Sudah diurus lewat telepon"];
 
+type Action = {
+  label: string;
+  // Return false when the draft changed and must be checked again.
+  onClick: () => Promise<boolean | void> | void;
+};
+
 type DraftActionsProps = {
   customerId: string;
-  primaryLabel: string;
-  primaryDisabled?: boolean;
-  // Return false when the draft changed and must be checked again.
-  onPrimary: () => Promise<boolean> | void;
-  editLabel: string;
+  primary?: Action & { disabled?: boolean };
+  secondary?: Action;
+  edit?: { label: string; onClick: () => void };
   editButtonRef?: Ref<HTMLButtonElement>;
-  onEdit: () => void;
-  notePlaceholder: string;
+  // Leave out when there is no draft the agent can redo.
+  notePlaceholder?: string;
 };
 
 export function DraftActions({
   customerId,
-  primaryLabel,
-  primaryDisabled,
-  onPrimary,
-  editLabel,
+  primary,
+  secondary,
+  edit,
   editButtonRef,
-  onEdit,
   notePlaceholder,
 }: DraftActionsProps) {
   const [pending, startTransition] = useTransition();
@@ -35,7 +37,7 @@ export function DraftActions({
   const [cancelled, setCancelled] = useState<"redo" | "reject" | null>(null);
   const [problem, setProblem] = useState<"CHANGED" | "FAILED" | null>(null);
 
-  function run(action: () => Promise<boolean | void> | void) {
+  function run(action: Action["onClick"]) {
     setProblem(null);
     startTransition(async () => {
       try {
@@ -68,7 +70,7 @@ export function DraftActions({
       {form === "redo" && (
         <NoteForm
           label="Catatan untuk AI"
-          placeholder={notePlaceholder}
+          placeholder={notePlaceholder ?? ""}
           submitLabel="Minta ulang"
           submitVariant="primary"
           pending={pending}
@@ -89,33 +91,48 @@ export function DraftActions({
         />
       )}
       {!form && (
-        <div className="flex flex-wrap gap-2">
-          <Button
-            variant="primary"
-            className="grow basis-full xl:basis-auto"
-            loading={pending}
-            data-autofocus
-            disabled={primaryDisabled}
-            onClick={() => run(onPrimary)}
-          >
-            {primaryLabel}
-          </Button>
-          <Button
-            ref={editButtonRef}
-            className="flex-auto xl:flex-none"
-            disabled={pending}
-            onClick={onEdit}
-          >
-            {editLabel}
-          </Button>
-          <Button
-            className="flex-auto xl:flex-none"
-            autoFocus={cancelled === "redo"}
-            disabled={pending}
-            onClick={() => openForm("redo")}
-          >
-            Minta agent ulang
-          </Button>
+        <div className="flex flex-wrap justify-end gap-2">
+          {primary && (
+            <Button
+              variant="primary"
+              className="grow basis-full xl:basis-auto"
+              loading={pending}
+              data-autofocus
+              disabled={primary.disabled}
+              onClick={() => run(primary.onClick)}
+            >
+              {primary.label}
+            </Button>
+          )}
+          {secondary && (
+            <Button
+              className="flex-auto xl:flex-none"
+              disabled={pending}
+              onClick={() => run(secondary.onClick)}
+            >
+              {secondary.label}
+            </Button>
+          )}
+          {edit && (
+            <Button
+              ref={editButtonRef}
+              className="flex-auto xl:flex-none"
+              disabled={pending}
+              onClick={edit.onClick}
+            >
+              {edit.label}
+            </Button>
+          )}
+          {notePlaceholder && (
+            <Button
+              className="flex-auto xl:flex-none"
+              autoFocus={cancelled === "redo"}
+              disabled={pending}
+              onClick={() => openForm("redo")}
+            >
+              Minta agent ulang
+            </Button>
+          )}
           <Button
             variant="danger"
             className="flex-auto xl:flex-none"

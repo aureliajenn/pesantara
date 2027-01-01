@@ -2,6 +2,7 @@
 
 import { useTransition, useState } from "react";
 import { closeChat } from "@/app/(sales)/chat/actions";
+import { CardHeading } from "@/components/chat/card-heading";
 import { CardStatus } from "@/components/chat/card-status";
 import { DraftActions } from "@/components/chat/draft-actions";
 import { CheckIcon, ClockIcon } from "@/components/icons";
@@ -24,7 +25,7 @@ export function QuestionCard({ card, customerId, onSend, onEdit }: QuestionCardP
     <section aria-label="Draf pertanyaan" className={CARD_CLASS}>
       <CardStatus icon={<CheckIcon className="text-success" />}>Draf siap dicek</CardStatus>
       <div className="grid grid-cols-1 gap-4 p-4 lg:p-5">
-        <h3 className="text-heading font-semibold">Perlu ditanyakan ke pelanggan</h3>
+        <CardHeading title="Perlu ditanyakan ke pelanggan" customerId={customerId} label="ORDER" />
         <ul className="grid list-disc gap-1 pl-5">
           {card.unclear.map((item) => (
             <li key={item}>{item}</li>
@@ -39,10 +40,8 @@ export function QuestionCard({ card, customerId, onSend, onEdit }: QuestionCardP
       </div>
       <DraftActions
         customerId={customerId}
-        primaryLabel="Kirim pertanyaan"
-        onPrimary={onSend}
-        editLabel="Ubah lalu kirim"
-        onEdit={onEdit}
+        primary={{ label: "Kirim pertanyaan", onClick: onSend }}
+        edit={{ label: "Ubah lalu kirim", onClick: onEdit }}
         notePlaceholder="Maksudnya yang melati"
       />
     </section>

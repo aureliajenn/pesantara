@@ -1,3 +1,4 @@
+import { buildAnswerCard, redoAnswerWithNote } from "@/lib/mock-data/answer-cards";
 import {
   buildOrderCard,
   buildOrderReply,
@@ -44,11 +45,14 @@ type StoredChat = Omit<MockChat, "messages"> & {
   staleDrafts: StaleDraft[];
   // When the imitated agent finishes its work.
   draftReadyAt: number | null;
+  manualReason: string;
 };
 
 const DAY = 24 * 60;
 const SALES_NAME = "Rani";
 const AGENT_WORK_MS = 4000;
+const COMPLAINT_REASON =
+  "Pelanggan mengeluhkan barang cacat dan meminta retur. Keputusan retur harus dari sales.";
 
 const CHATS: MockChat[] = [
   {
@@ -175,9 +179,9 @@ const CHATS: MockChat[] = [
     name: "Toko Anyelir",
     discount: 6,
     label: "QUESTION",
-    status: "NO_REPLY",
+    status: "WAITING_APPROVAL",
     unread: 0,
-    messages: [["customer", DAY + 90, "Makasih kak"]],
+    messages: [["customer", 95, "Makasih kak"]],
   },
   {
     id: "seruni",
@@ -205,6 +209,7 @@ const CHATS: MockChat[] = [
 function pastOutcomes(now: number): Record<string, OrderOutcome> {
   return {
     cendana: {
+      label: "ORDER",
       status: "APPROVED",
       orderNumber: "SO-0007",
       shippingStatus: "SHIPPED",
@@ -213,7 +218,24 @@ function pastOutcomes(now: number): Record<string, OrderOutcome> {
       closedBy: SALES_NAME,
       closedAt: new Date(now - (DAY + 3) * 60_000).toISOString(),
     },
+    teratai: {
+      label: "QUESTION",
+      status: "ANSWERED",
+      lines: [],
+      total: 0,
+      closedBy: SALES_NAME,
+      closedAt: new Date(now - 75 * 60_000).toISOString(),
+    },
+    seruni: {
+      label: "QUESTION",
+      status: "ANSWERED",
+      lines: [],
+      total: 0,
+      closedBy: SALES_NAME,
+      closedAt: new Date(now - 3 * DAY * 60_000).toISOString(),
+    },
     kemuning: {
+      label: "ORDER",
       status: "REJECTED",
       reason: "Barang tidak ada di katalog",
       lines: [],
@@ -240,6 +262,7 @@ function seed(): StoredChat[] {
     orderReply: null,
     staleDrafts: [],
     draftReadyAt: null,
+    manualReason: COMPLAINT_REASON,
   }));
 }
 
@@ -264,19 +287,40 @@ function findChat(customerId: string) {
   return getStore().find((chat) => chat.id === customerId);
 }
 
+function isWaiting(chat: StoredChat, label: RequestLabel) {
+  return chat.status === "WAITING_APPROVAL" && chat.label === label;
+}
+
 function otherWaitingShops(chat: StoredChat) {
   return getStore().filter(
-    (other) => other.id !== chat.id && other.status === "WAITING_APPROVAL",
+    (other) => other.id !== chat.id && isWaiting(other, "ORDER"),
   );
 }
 
 function orderCardFor(chat: StoredChat) {
-  if (chat.status !== "WAITING_APPROVAL" || getQuestionCard(chat.id)) return null;
+  if (!isWaiting(chat, "ORDER")) return null;
   return buildOrderCard(chat, otherWaitingShops(chat));
 }
 
 function questionCardFor(chat: StoredChat) {
-  return chat.status === "WAITING_APPROVAL" ? getQuestionCard(chat.id) : null;
+  return isWaiting(chat, "ORDER") ? getQuestionCard(chat.id) : null;
+}
+
+function answerCardFor(chat: StoredChat) {
+  return isWaiting(chat, "QUESTION") ? buildAnswerCard(chat) : null;
+}
+
+function closeWith(chat: StoredChat, status: "ANSWERED" | "NO_REPLY") {
+  chat.status = status;
+  chat.staleDrafts = [];
+  chat.orderOutcome = {
+    label: chat.label,
+    status,
+    lines: [],
+    total: 0,
+    closedBy: SALES_NAME,
+    closedAt: new Date().toISOString(),
+  };
 }
 
 export async function getChats(): Promise<ChatSummary[]> {
@@ -308,6 +352,8 @@ export async function getConversation(customerId: string): Promise<Conversation 
     staleDrafts: [...chat.staleDrafts],
     orderCard: orderCardFor(chat),
     questionCard: questionCardFor(chat),
+    answerCard: answerCardFor(chat),
+    manualReason: isWaiting(chat, "MANUAL") ? chat.manualReason : null,
     orderOutcome: chat.orderOutcome,
     orderReply: chat.orderReply,
   };
@@ -369,6 +415,7 @@ export async function approveOrder(
   chat.status = "COMPLETED";
   chat.staleDrafts = [];
   chat.orderOutcome = {
+    label: chat.label,
     status: "APPROVED",
     orderNumber: `SO-${String(store.mockOrderCount).padStart(4, "0")}`,
     shippingStatus: "PREPARING",
@@ -391,6 +438,7 @@ export async function rejectDraft(customerId: string, reason: string): Promise<v
   chat.status = "REJECTED";
   chat.staleDrafts = [];
   chat.orderOutcome = {
+    label: chat.label,
     status: "REJECTED",
     reason,
     lines: card?.lines.map(({ itemName, quantity }) => ({ itemName, quantity })) ?? [],
@@ -407,11 +455,11 @@ export async function sendOwnReply(
 ): Promise<void> {
   const chat = findChat(customerId);
   await addSalesReply(customerId, messageId, text);
-  // A reply written by sales replaces the drafted question.
-  if (chat && questionCardFor(chat)) waitForCustomer(chat);
+  // A reply written by sales replaces the draft, but never approves an order.
+  if (chat?.status === "WAITING_APPROVAL" && !orderCardFor(chat)) finishReply(chat);
 }
 
-export async function sendDraftedQuestion(
+export async function sendDraftedText(
   customerId: string,
   messageId: string,
   text: string,
@@ -419,27 +467,31 @@ export async function sendDraftedQuestion(
   const chat = findChat(customerId);
   if (!chat) throw new Error("Chat not found");
   if (chat.messages.some((message) => message.id === messageId)) return;
-  if (!questionCardFor(chat)) throw new Error("Question already handled");
+  if (!questionCardFor(chat) && !answerCardFor(chat)) throw new Error("Draft already handled");
   await addSalesReply(customerId, messageId, text);
-  waitForCustomer(chat);
+  finishReply(chat);
 }
 
-function waitForCustomer(chat: StoredChat) {
+function finishReply(chat: StoredChat) {
+  if (!questionCardFor(chat)) return closeWith(chat, "ANSWERED");
   chat.status = "WAITING_CUSTOMER";
   chat.staleDrafts = [];
 }
 
-export async function closeWaitingChat(customerId: string): Promise<void> {
+export async function closeWithoutReply(customerId: string): Promise<void> {
   const chat = findChat(customerId);
-  if (chat?.status !== "WAITING_CUSTOMER") return;
-  chat.status = "NO_REPLY";
-  chat.orderOutcome = {
-    status: "NO_REPLY",
-    lines: [],
-    total: 0,
-    closedBy: SALES_NAME,
-    closedAt: new Date().toISOString(),
-  };
+  if (!chat) return;
+  const replyNeeded = answerCardFor(chat)?.replyNeeded ?? true;
+  if (chat.status === "WAITING_CUSTOMER" || !replyNeeded) closeWith(chat, "NO_REPLY");
+}
+
+export async function setChatLabel(customerId: string, label: RequestLabel): Promise<void> {
+  const chat = findChat(customerId);
+  if (chat?.status !== "WAITING_APPROVAL" || chat.label === label) return;
+  chat.label = label;
+  chat.staleDrafts = [];
+  chat.manualReason = `Dipindahkan oleh ${SALES_NAME}.`;
+  if (label !== "MANUAL") startAgent(chat);
 }
 
 export async function sendOrderReply(
@@ -473,17 +525,19 @@ export async function redoDraftWithNote(customerId: string, note: string): Promi
   if (!chat) return;
   const order = orderCardFor(chat);
   const question = questionCardFor(chat);
-  if (!order && !question) return;
+  const answer = answerCardFor(chat);
+  if (!order && !question && !answer) return;
   chat.staleDrafts.push({
     id: `${customerId}-stale-${chat.staleDrafts.length}`,
-    title: order ? "Draf pesanan" : "Draf pertanyaan",
+    title: order ? "Draf pesanan" : question ? "Draf pertanyaan" : "Draf jawaban",
     content: order
       ? `${describeLines(order.lines)}, ${formatRupiah(order.total)}`
-      : (question?.question ?? ""),
+      : (question?.question ?? answer?.answer ?? "Data tidak ditemukan"),
     reason: `Diminta ulang oleh ${SALES_NAME}. Catatan: “${note}”`,
   });
   if (order) redraftWithNote(customerId, note);
-  else redoQuestionWithNote(customerId, note);
+  else if (question) redoQuestionWithNote(customerId, note);
+  else redoAnswerWithNote(customerId, note);
   startAgent(chat);
 }
 
