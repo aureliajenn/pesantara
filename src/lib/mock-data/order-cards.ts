@@ -1,5 +1,6 @@
 import { formatDate, formatRupiah } from "@/lib/format";
 import { termFrom } from "@/lib/mock-data/learned-terms";
+import { readAmount } from "@/lib/mock-data/read-amount";
 import { getItem, getItemOptions, getSkus, isItem } from "@/lib/mock-data/stock";
 import type {
   OrderCard,
@@ -318,7 +319,7 @@ export function hasOrderDraft(customerId: string) {
 export function redraftWithNote(customerId: string, note: string) {
   const draft = getDraft(customerId);
   if (!draft) return;
-  const amount = Number(withoutNegation(note).match(/\b\d+\b/)?.[0]);
+  const amount = readAmount(withoutNegation(note));
   const score = (sku: string) => matchingWords(note, sku);
   const target = draft.lines.reduce((best, line) =>
     score(line.sku) > score(best.sku) ? line : best,
@@ -328,7 +329,7 @@ export function redraftWithNote(customerId: string, note: string) {
 
   const lines = draft.lines.map((line): DraftLine => {
     if (line !== target) return line;
-    const requested = amount >= 1 ? amount : (line.quantity ?? line.requested);
+    const requested = amount ?? line.quantity ?? line.requested;
     const learnedTerm = sku === line.sku ? line.learnedTerm : undefined;
     return { id: line.id, sku, requested, customerWords: line.customerWords, learnedTerm };
   });

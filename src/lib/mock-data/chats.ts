@@ -879,7 +879,7 @@ export async function receiveCustomerMessage(
     chat.label = "QUESTION";
   } else if (open && chat.label === "ORDER") {
     const result = readPromotionAmount(customerId, text);
-    if (!result) readFollowUp(customerId, text);
+    if (!result) chat.label = readFollowUp(customerId, text, pastOrdersFor(chat)[0]);
     if (result === "WITHDRAWN") {
       withdrawAnswer(customerId, text, chat.name);
       if (!getOpenItems(customerId, "").length) {

@@ -1,4 +1,5 @@
 import { findItem, hasOrderDraft, setOrderDraft } from "@/lib/mock-data/order-cards";
+import { readAmount } from "@/lib/mock-data/read-amount";
 import { getItem } from "@/lib/mock-data/stock";
 import type { QuestionCard } from "@/lib/types";
 
@@ -38,7 +39,7 @@ export function redoQuestionWithNote(customerId: string, note: string) {
   const name = getItem(sku).name;
   const product = name.replace(/ (King|Queen|\d+x\d+)$/, "");
   const sizeKnown = product === name || /\b(king|queen)\b/i.test(note);
-  const amount = Number(note.match(/\b\d+\b/)?.[0]) || known?.amount;
+  const amount = readAmount(note) ?? known?.amount;
 
   if (sizeKnown && amount) {
     setOrderDraft(customerId, {

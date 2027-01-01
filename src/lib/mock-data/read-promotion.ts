@@ -3,10 +3,10 @@ import { listShopTerms, type ShopTerm } from "@/lib/mock-data/learned-terms";
 import { getItem } from "@/lib/mock-data/stock";
 import { setTopic } from "@/lib/mock-data/answer-cards";
 import { setQuestion } from "@/lib/mock-data/question-cards";
+import { readAmount } from "@/lib/mock-data/read-amount";
 import {
   COMPLAINT,
   draftOrAsk,
-  readAmount,
   readItem,
   splitItems,
   type ReadItem,

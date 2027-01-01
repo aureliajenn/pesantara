@@ -13,6 +13,7 @@ import {
   redoQuestionWithNote,
   setQuestion,
 } from "@/lib/mock-data/question-cards";
+import { readAmount, readInvalidAmount } from "@/lib/mock-data/read-amount";
 import { getItem, getSkus } from "@/lib/mock-data/stock";
 import type { PastOrder, RequestLabel } from "@/lib/types";
 
@@ -27,6 +28,8 @@ export type ReadItem = {
   amount?: number;
   missing: string[];
   learnedTerm?: string;
+  // What the customer calls an item that is not in the catalog.
+  notSold?: string;
 };
 
 export const COMPLAINT = /cacat|retur|rusak|robek|komplain|salah kirim/i;
@@ -35,10 +38,12 @@ const ORDER_STATUS = /(sudah|udah|kapan).*(dikirim|sampai|jalan)|status pesanan/
 const PATTERN = /\b(melati|mawar|laut|senja|awan)\b/i;
 const AMBIGUOUS = /\bbunga\b/i;
 
-export function readAmount(text: string) {
-  const amount = text.replace(/\b(180|160)(\s*x\s*200)?\b/gi, "").match(/\b\d+\b/)?.[0];
-  return amount ? Number(amount) : undefined;
-}
+// shortcut: only these kinds of goods are recognised as not sold, until the real agent reads the chat.
+const OTHER_GOODS =
+  /\b(gorden|gordyn|hordeng|karpet|handuk|selimut|guling|kasur|keset|taplak)\b[^\d,.?!]*/i;
+const CATALOG_TYPES = /\b(sprei|seprai|bedcover|sarung bantal)\b[^\d,.?!]*/i;
+const NOT_A_NAME =
+  /^(king|queen|ada|ready|stok|harga|berapa|masih|ya|yang|yg|nya|kak|ka|aja|saja|dong|deh|lagi|juga|tadi|kemarin|jadi|ganti|ubah|diubah|tambah|ditambah|kurang|kurangi|dikurangi|batal|batalin|mau|minta|pesan|kirim|buah|pcs|ukuran|ukurannya|jumlah|jumlahnya|untuk|buat|gak|ga|nggak|tidak)$/i;
 
 // Products that sales added later are found by their full name.
 function findNamedItem(text: string) {
@@ -116,6 +121,28 @@ function readItems(text: string, terms: ShopTerm[]) {
     .filter((item) => item !== null);
 }
 
+function readUnsoldItem(text: string): ReadItem | null {
+  const other = text.match(OTHER_GOODS)?.[0];
+  const words = (other ?? text.match(CATALOG_TYPES)?.[0] ?? "").trim().split(/\s+/);
+  const end = words.findIndex((word) => NOT_A_NAME.test(word));
+  const name = words.slice(0, end < 0 ? undefined : end).join(" ");
+  if (!name) return null;
+  if (!other) {
+    // "Sprei" or "sprei biru" is unclear, not unsold.
+    const details = name.toLowerCase().replace(/^(sarung bantal|\S+)\s*/, "").split(/\s+/);
+    const known = getSkus().flatMap((sku) => getItem(sku).name.toLowerCase().split(" "));
+    if (details.some((word) => !word || known.includes(word))) return null;
+  }
+  return { words: text.trim(), missing: [], notSold: name };
+}
+
+// Also returns items that are not in the catalog, so they are never left out silently.
+function readRequestedItems(text: string, terms: ShopTerm[]) {
+  return splitItems(text)
+    .map((part) => readItem(part, terms) ?? readUnsoldItem(part))
+    .filter((item) => item !== null);
+}
+
 function isComplete(item: ReadItem): item is ReadItem & { sku: string; amount: number } {
   return item.sku !== undefined && item.amount !== undefined;
 }
@@ -149,13 +176,23 @@ function askAbout(customerId: string, items: ReadItem[]) {
   (store.mockPendingItems ??= {})[customerId] = items;
   const unclear = items.filter((item) => !isComplete(item));
   setQuestion(customerId, {
-    unclear: unclear.map((item) =>
-      item.name
-        ? `${item.name}: ${item.missing.join(" dan ").toLowerCase()} belum disebut.`
-        : `“${item.words}” bisa berarti lebih dari satu barang.`,
-    ),
+    unclear: unclear.flatMap((item) => {
+      if (item.notSold) return [`“${item.notSold}” tidak ada di katalog.`];
+      if (!item.name) return [`“${item.words}” bisa berarti lebih dari satu barang.`];
+      const invalid = readInvalidAmount(item.words);
+      const missing = item.missing.filter((detail) => !invalid || detail !== "Jumlah");
+      return [
+        ...(invalid ? [`${item.name}: jumlah ${invalid} tidak bisa dipakai.`] : []),
+        ...(missing.length
+          ? [`${item.name}: ${missing.join(" dan ").toLowerCase()} belum disebut.`]
+          : []),
+      ];
+    }),
     question: unclear
       .map((item) => {
+        if (item.notSold) {
+          return `Maaf Kak, kami tidak menjual ${item.notSold}. Ada barang lain yang dibutuhkan?`;
+        }
         if (!item.name) {
           return `Untuk ${item.words}, maksudnya Melati Biru atau Mawar Biru? Ukurannya King 180x200 atau Queen 160x200?`;
         }
@@ -189,6 +226,7 @@ export function getOpenItems(customerId: string, lastText: string): ReadItem[] {
   }
   return lines.map((line) => ({
     words: line.customerWords ?? "",
+    name: getItem(line.sku).name,
     sku: line.sku,
     amount: line.quantity ?? line.requested,
     learnedTerm: line.learnedTerm,
@@ -228,6 +266,8 @@ export function readNewRequest(
   latestOrder: PastOrder | undefined,
 ): RequestLabel {
   forgetPendingItems(customerId);
+  // An order that was already handled must not come back as a draft.
+  setQuestion(customerId, null);
   if (COMPLAINT.test(text)) return "MANUAL";
   if (SMALL_TALK.test(text.trim())) {
     setTopic(customerId, { type: "small-talk" });
@@ -238,7 +278,7 @@ export function readNewRequest(
     return "QUESTION";
   }
 
-  const items = readItems(text, listShopTerms(customerId));
+  const items = readRequestedItems(text, listShopTerms(customerId));
   const amount = readAmount(text);
   const previousSku = getTopicSku(customerId);
   if (!items.length && amount && previousSku) {
@@ -248,7 +288,21 @@ export function readNewRequest(
   }
   const asksPrice = /\bharga|\bberapa\b/i.test(text);
   const asksStock = /\b(ada|ready|stok|masih)\b/i.test(text);
-  if (!amount && (asksPrice || asksStock || !items.length)) {
+  const notSold = items[0]?.notSold;
+  if (!amount && notSold && (asksPrice || asksStock)) {
+    setTopic(customerId, {
+      type: "ready",
+      card: {
+        title: asksPrice ? "Tanya harga" : "Tanya stok",
+        facts: [{ label: "Barang", value: `“${notSold}” tidak ada di katalog`, source: "dari sistem" }],
+        missing: null,
+        answer: `Maaf Kak, kami tidak menjual ${notSold}. Ada barang lain yang dibutuhkan?`,
+        replyNeeded: true,
+      },
+    });
+    return "QUESTION";
+  }
+  if (!amount && !readInvalidAmount(text) && (asksPrice || asksStock || !items.length)) {
     const sku = items[0] && (items[0].sku ?? findItem(items[0].name ?? items[0].words));
     setTopic(
       customerId,
@@ -257,13 +311,7 @@ export function readNewRequest(
     return "QUESTION";
   }
 
-  if (!items.length) {
-    setQuestion(customerId, null);
-  } else if (items.every(isComplete)) {
-    draftOrder(customerId, items);
-  } else {
-    askAbout(customerId, items);
-  }
+  if (items.length) draftOrAsk(customerId, items);
   return "ORDER";
 }
 
@@ -272,30 +320,64 @@ function readAnswer(customerId: string, pending: ReadItem[], answer: string) {
   let termToRemember: { term: string; productName: string } | undefined;
   const terms = listShopTerms(customerId);
   const items = pending.map((item) => {
-    if (isComplete(item)) return item;
-    const completed = readItem(`${item.words} ${answer}`, terms);
+    if (isComplete(item) || item.notSold) return item;
+    const known = readInvalidAmount(item.words) ? item.name : item.words;
+    const completed = readItem(`${known} ${answer}`, terms);
     if (!completed) return item;
+    // The answer replaces a quantity that could not be used.
+    const words = readInvalidAmount(item.words) ? answer : item.words;
     if (!item.name && completed.name) {
       const term = termFrom(item.words);
       const productName = completed.name.replace(/ (King|Queen)$/, "");
       if (term) termToRemember = { term, productName };
     }
-    return { ...completed, words: item.words };
+    return { ...completed, words };
   });
   if (items.every(isComplete)) draftOrder(customerId, items, termToRemember);
   else askAbout(customerId, items);
 }
 
 // Adds a new message to a request that is still open.
-export function readFollowUp(customerId: string, text: string) {
+export function readFollowUp(
+  customerId: string,
+  text: string,
+  latestOrder: PastOrder | undefined,
+): RequestLabel {
+  const items = readRequestedItems(text, listShopTerms(customerId));
   const pending = getPendingItems(customerId);
-  if (pending) return readAnswer(customerId, pending, text);
-  if (getQuestionCard(customerId)) return redoQuestionWithNote(customerId, text);
+  if (pending) {
+    // The customer was already told that these items are not sold.
+    const sold = pending.filter((item) => !item.notSold);
+    if (!sold.length) return readNewRequest(customerId, text, latestOrder);
+    const added = items.filter((item) => item.notSold || sold.every(isComplete));
+    readAnswer(customerId, mergeItems(sold, added), text);
+  } else if (getQuestionCard(customerId)) {
+    if (items.length) draftOrAsk(customerId, items);
+    else redoQuestionWithNote(customerId, text);
+  } else if (readInvalidAmount(text)) {
+    askAmountAgain(customerId, text, items[0]?.sku);
+  } else if (items.length && items.every((item) => isComplete(item) || item.notSold)) {
+    draftOrAsk(customerId, mergeItems(getOpenItems(customerId, ""), items));
+  } else {
+    redraftWithNote(customerId, text);
+  }
+  return "ORDER";
+}
 
-  const items = readItems(text, listShopTerms(customerId));
-  if (!items.length || !items.every(isComplete)) return redraftWithNote(customerId, text);
-  const kept = getOpenItems(customerId, "").filter(
-    (line) => !items.some((item) => item.sku === line.sku),
+function mergeItems(before: ReadItem[], added: ReadItem[]) {
+  const replaced = before.filter((item) => !added.some(({ sku }) => sku && sku === item.sku));
+  return [...replaced, ...added];
+}
+
+function askAmountAgain(customerId: string, text: string, sku?: string) {
+  const items = getOpenItems(customerId, "");
+  const target = items.find((item) => item.sku === sku) ?? items[0];
+  askAbout(
+    customerId,
+    items.map((item) =>
+      item === target
+        ? { ...item, words: text, amount: undefined, missing: ["Jumlah"] }
+        : item,
+    ),
   );
-  draftOrAsk(customerId, [...kept, ...items]);
 }
