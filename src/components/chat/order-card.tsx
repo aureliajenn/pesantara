@@ -1,4 +1,7 @@
-import type { ReactNode } from "react";
+"use client";
+
+import { useState, type ReactNode } from "react";
+import { OrderActions } from "@/components/chat/order-actions";
 import { CheckIcon } from "@/components/icons";
 import { Alert } from "@/components/ui/alert";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -8,6 +11,7 @@ import type { OrderCard as OrderCardData, OrderCardLine, OrderCardOffer, StockWa
 
 type OrderCardProps = {
   card: OrderCardData;
+  customerId: string;
   customerName: string;
   discountPercent: number;
 };
@@ -105,13 +109,14 @@ function OfferItem({ offer }: { offer: OrderCardOffer }) {
   );
 }
 
-export function OrderCard({ card, customerName, discountPercent }: OrderCardProps) {
+export function OrderCard({ card, customerId, customerName, discountPercent }: OrderCardProps) {
+  const [rememberTerm, setRememberTerm] = useState(false);
   const { offers, termToRemember } = card;
 
   return (
     <section
       aria-label="Draf pesanan"
-      className="mt-2 overflow-hidden rounded-panel border border-border-strong bg-surface shadow-sm"
+      className="mt-2 overflow-clip rounded-panel border border-border-strong bg-surface shadow-sm"
     >
       <p className="flex min-h-11 items-center gap-2 border-b border-border bg-background px-4 font-semibold lg:px-5">
         <CheckIcon className="size-4.5 text-success" />
@@ -152,9 +157,12 @@ export function OrderCard({ card, customerName, discountPercent }: OrderCardProp
         {termToRemember && (
           <Switch
             label={`Ingat “${termToRemember.term}” sebagai sebutan ${customerName} untuk ${termToRemember.productName}`}
+            checked={rememberTerm}
+            onChange={(event) => setRememberTerm(event.target.checked)}
           />
         )}
       </div>
+      <OrderActions card={card} customerId={customerId} rememberTerm={rememberTerm} />
     </section>
   );
 }
