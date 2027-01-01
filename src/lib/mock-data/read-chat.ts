@@ -3,9 +3,11 @@ import {
   findItem,
   getDefaultOffers,
   getOrderLines,
+  hasOrderDraft,
   redraftWithNote,
   setOrderDraft,
 } from "@/lib/mock-data/order-cards";
+import { findTerm, listShopTerms, termFrom, type ShopTerm } from "@/lib/mock-data/learned-terms";
 import {
   getQuestionCard,
   redoQuestionWithNote,
@@ -18,7 +20,14 @@ import type { PastOrder, RequestLabel } from "@/lib/types";
 
 const store = globalThis as typeof globalThis & { mockPendingItems?: Record<string, ReadItem[]> };
 
-export type ReadItem = { words: string; name?: string; sku?: string; amount?: number; missing: string[] };
+export type ReadItem = {
+  words: string;
+  name?: string;
+  sku?: string;
+  amount?: number;
+  missing: string[];
+  learnedTerm?: string;
+};
 
 export const COMPLAINT = /cacat|retur|rusak|robek|komplain|salah kirim/i;
 const SMALL_TALK = /^(makasih|terima ?kasih|oke|ok|sip|siap)\b[^\d]*$/i;
@@ -43,8 +52,30 @@ function findNamedItem(text: string) {
     : { name: getItem(skus[0]).productName, missing: ["Ukuran"] };
 }
 
-export function readItem(text: string): ReadItem | null {
+// A term stands for a product, never for its size.
+function readTerm(words: string, terms: ShopTerm[]): ReadItem | null {
+  const known = findTerm(words, terms);
+  if (!known) return null;
+  const { rest, skus, productName, term } = known;
+  const size = /\b(king|180)\b/.test(rest) ? "king" : /\b(queen|160)\b/.test(rest) ? "queen" : null;
+  const variantOf = (sku: string) => getItem(sku).variant.toLowerCase();
+  const only = skus.length === 1 && !size && !/^(king|queen)$/.test(variantOf(skus[0])) ? skus[0] : undefined;
+  const sku = skus.find((other) => (size ? variantOf(other) === size : rest.includes(` ${variantOf(other)} `))) ?? only;
+  const amount = readAmount(rest);
+  return {
+    words,
+    name: sku ? getItem(sku).name : productName,
+    sku,
+    amount,
+    missing: [...(sku ? [] : ["Ukuran"]), ...(amount ? [] : ["Jumlah"])],
+    learnedTerm: term,
+  };
+}
+
+export function readItem(text: string, terms: ShopTerm[] = []): ReadItem | null {
   const words = text.trim();
+  const learned = readTerm(words, terms);
+  if (learned) return learned;
   const amount = readAmount(words);
   const pattern = words.match(PATTERN)?.[0];
   if (!pattern) {
@@ -79,9 +110,9 @@ export function splitItems(text: string) {
   return text.split(/,|;|\n|\+|\bsama\b|\bdan\b/i);
 }
 
-export function readItems(text: string) {
+function readItems(text: string, terms: ShopTerm[]) {
   return splitItems(text)
-    .map(readItem)
+    .map((part) => readItem(part, terms))
     .filter((item) => item !== null);
 }
 
@@ -89,19 +120,24 @@ function isComplete(item: ReadItem): item is ReadItem & { sku: string; amount: n
   return item.sku !== undefined && item.amount !== undefined;
 }
 
+function forgetPendingItems(customerId: string) {
+  delete (store.mockPendingItems ??= {})[customerId];
+}
+
 function draftOrder(
   customerId: string,
   items: (ReadItem & { sku: string; amount: number })[],
   termToRemember?: { term: string; productName: string },
 ) {
-  delete store.mockPendingItems?.[customerId];
+  forgetPendingItems(customerId);
   setOrderDraft(customerId, {
     termToRemember,
-    lines: items.map(({ sku, amount, words }, index) => ({
+    lines: items.map(({ sku, amount, words, learnedTerm }, index) => ({
       id: String(index + 1),
       sku,
       requested: amount,
       customerWords: words,
+      learnedTerm,
     })),
     offers: getDefaultOffers(customerId).filter(
       (offer) => !items.some((item) => item.sku === offer.sku),
@@ -138,14 +174,24 @@ export function draftOrAsk(customerId: string, items: ReadItem[]) {
   else askAbout(customerId, items);
 }
 
+// The seeded question of Toko Anggrek is answered like any other question.
+function getPendingItems(customerId: string): ReadItem[] | undefined {
+  if (hasOrderDraft(customerId)) return undefined;
+  store.mockPendingItems ??= { anggrek: readItems("sprei bunga biru 5", []) };
+  return store.mockPendingItems[customerId];
+}
+
 // What the open request already holds, before a promotion answer is added to it.
 export function getOpenItems(customerId: string, lastText: string): ReadItem[] {
   const lines = getOrderLines(customerId);
-  if (!lines.length) return store.mockPendingItems?.[customerId] ?? readItems(lastText);
+  if (!lines.length) {
+    return getPendingItems(customerId) ?? readItems(lastText, listShopTerms(customerId));
+  }
   return lines.map((line) => ({
     words: line.customerWords ?? "",
     sku: line.sku,
     amount: line.quantity ?? line.requested,
+    learnedTerm: line.learnedTerm,
     missing: [],
   }));
 }
@@ -181,7 +227,7 @@ export function readNewRequest(
   text: string,
   latestOrder: PastOrder | undefined,
 ): RequestLabel {
-  delete store.mockPendingItems?.[customerId];
+  forgetPendingItems(customerId);
   if (COMPLAINT.test(text)) return "MANUAL";
   if (SMALL_TALK.test(text.trim())) {
     setTopic(customerId, { type: "small-talk" });
@@ -192,7 +238,7 @@ export function readNewRequest(
     return "QUESTION";
   }
 
-  const items = readItems(text);
+  const items = readItems(text, listShopTerms(customerId));
   const amount = readAmount(text);
   const previousSku = getTopicSku(customerId);
   if (!items.length && amount && previousSku) {
@@ -203,7 +249,7 @@ export function readNewRequest(
   const asksPrice = /\bharga|\bberapa\b/i.test(text);
   const asksStock = /\b(ada|ready|stok|masih)\b/i.test(text);
   if (!amount && (asksPrice || asksStock || !items.length)) {
-    const sku = items[0] && findItem(items[0].words);
+    const sku = items[0] && (items[0].sku ?? findItem(items[0].name ?? items[0].words));
     setTopic(
       customerId,
       sku ? { type: asksPrice ? "price" : "stock", sku } : { type: "unknown" },
@@ -224,15 +270,15 @@ export function readNewRequest(
 // Reads each unclear item again together with the customer's answer.
 function readAnswer(customerId: string, pending: ReadItem[], answer: string) {
   let termToRemember: { term: string; productName: string } | undefined;
+  const terms = listShopTerms(customerId);
   const items = pending.map((item) => {
     if (isComplete(item)) return item;
-    const completed = readItem(`${item.words} ${answer}`);
+    const completed = readItem(`${item.words} ${answer}`, terms);
     if (!completed) return item;
     if (!item.name && completed.name) {
-      termToRemember = {
-        term: item.words.replace(/\b(kak|sprei|bedcover|king|queen|ya|\d+)\b/gi, "").trim(),
-        productName: completed.name.replace(/ (King|Queen)$/, ""),
-      };
+      const term = termFrom(item.words);
+      const productName = completed.name.replace(/ (King|Queen)$/, "");
+      if (term) termToRemember = { term, productName };
     }
     return { ...completed, words: item.words };
   });
@@ -242,11 +288,11 @@ function readAnswer(customerId: string, pending: ReadItem[], answer: string) {
 
 // Adds a new message to a request that is still open.
 export function readFollowUp(customerId: string, text: string) {
-  const pending = store.mockPendingItems?.[customerId];
+  const pending = getPendingItems(customerId);
   if (pending) return readAnswer(customerId, pending, text);
   if (getQuestionCard(customerId)) return redoQuestionWithNote(customerId, text);
 
-  const items = readItems(text);
+  const items = readItems(text, listShopTerms(customerId));
   if (!items.length || !items.every(isComplete)) return redraftWithNote(customerId, text);
   const kept = getOpenItems(customerId, "").filter(
     (line) => !items.some((item) => item.sku === line.sku),

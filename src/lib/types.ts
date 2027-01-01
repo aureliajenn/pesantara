@@ -353,6 +353,18 @@ export type StockChangeResult =
 
 export type PromotionConsent = { accepts: boolean; source: string; recordedAt: string };
 
+export type LearnedTerm = {
+  id: string;
+  customerId: string;
+  customerName: string;
+  term: string;
+  productName: string;
+  // Terms for products that are not in stock are kept but not used.
+  inStock: boolean;
+  source: "LEARNED" | "MANUAL";
+  savedAt: string;
+};
+
 export type CustomerSummary = {
   id: string;
   name: string;

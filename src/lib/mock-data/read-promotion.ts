@@ -1,4 +1,5 @@
 import { findItem } from "@/lib/mock-data/order-cards";
+import { listShopTerms, type ShopTerm } from "@/lib/mock-data/learned-terms";
 import { getItem } from "@/lib/mock-data/stock";
 import { setTopic } from "@/lib/mock-data/answer-cards";
 import { setQuestion } from "@/lib/mock-data/question-cards";
@@ -35,8 +36,8 @@ export function isPromotionStop(text: string) {
 }
 
 // Fills in what the customer leaves out, such as the size, from the promoted items.
-function readPromotedItem(text: string, skus: string[]): ReadItem | null {
-  const item = readItem(text);
+function readPromotedItem(text: string, skus: string[], terms: ShopTerm[]): ReadItem | null {
+  const item = readItem(text, terms);
   if (item?.sku || (item && !item.name)) return item;
   const amount = readAmount(text);
   const type = text.match(TYPES)?.[0].toLowerCase();
@@ -46,19 +47,30 @@ function readPromotedItem(text: string, skus: string[]): ReadItem | null {
       : !type || getItem(sku).name.toLowerCase().startsWith(type),
   );
   if (!amount || matches.length !== 1) return item;
-  return { words: text.trim(), name: getItem(matches[0]).name, sku: matches[0], amount, missing: [] };
+  return {
+    words: text.trim(),
+    name: getItem(matches[0]).name,
+    sku: matches[0],
+    amount,
+    missing: [],
+    learnedTerm: item?.learnedTerm,
+  };
 }
 
-function readPromotedItems(text: string, skus: string[]) {
+function readPromotedItems(text: string, skus: string[], terms: ShopTerm[]) {
   return splitItems(text)
-    .map((part) => readPromotedItem(part, skus))
+    .map((part) => readPromotedItem(part, skus, terms))
     .filter((item) => item !== null);
 }
 
 // Null when the message is not about the promotion.
-export function readPromotionAnswer(text: string, skus: string[]): PromotionAnswer | null {
+export function readPromotionAnswer(
+  text: string,
+  skus: string[],
+  terms: ShopTerm[] = [],
+): PromotionAnswer | null {
   if (COMPLAINT.test(text)) return null;
-  const items = readPromotedItems(text, skus);
+  const items = readPromotedItems(text, skus, terms);
   if (items.some((item) => item.amount)) {
     const promoted = items.some((item) => item.sku && skus.includes(item.sku));
     return promoted ? { type: "ACCEPTED", items } : null;
@@ -121,7 +133,7 @@ export function readPromotionAmount(
 ): "READ" | "WITHDRAWN" | null {
   const question = store.mockPromotionQuestions?.[customerId];
   if (!question) return null;
-  const items = readPromotedItems(text, question.skus);
+  const items = readPromotedItems(text, question.skus, listShopTerms(customerId));
   if (!items.length && NO.test(text)) {
     clearPromotionQuestion(customerId);
     if (question.kept.length) draftOrAsk(customerId, question.kept);

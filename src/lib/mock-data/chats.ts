@@ -45,6 +45,7 @@ import {
   readPromotionAnswer,
   thankForAnswer,
 } from "@/lib/mock-data/read-promotion";
+import { listShopTerms, saveTerm } from "@/lib/mock-data/learned-terms";
 import { getOpenItems, readFollowUp, readNewRequest } from "@/lib/mock-data/read-chat";
 import { getQuestionCard, redoQuestionWithNote } from "@/lib/mock-data/question-cards";
 import { formatRupiah } from "@/lib/format";
@@ -432,7 +433,6 @@ function seed(): StoredChat[] {
 // Kept in server memory and shared by everyone until the server restarts.
 const store = globalThis as typeof globalThis & {
   mockChats?: StoredChat[];
-  mockLearnedTerms?: { customerId: string; term: string; productName: string }[];
 };
 
 function getStore() {
@@ -646,7 +646,7 @@ export async function approveOrder(
   logTool(chat, "lock_stock", 100, "Stok untuk pesanan ini sudah disisihkan.");
   logTool(chat, "create_sales_order", 100, `${order.orderNumber} dibuat.`);
   if (rememberTerm && card.termToRemember) {
-    (store.mockLearnedTerms ??= []).push({ customerId, ...card.termToRemember });
+    saveTerm(customerId, card.termToRemember, "LEARNED");
   }
   return true;
 }
@@ -842,7 +842,7 @@ export async function receiveCustomerMessage(
       : previousMessage?.id,
   );
   const promotedSkus = promotion?.items.map(({ sku }) => sku) ?? [];
-  const answer = promotion ? readPromotionAnswer(text, promotedSkus) : null;
+  const answer = promotion ? readPromotionAnswer(text, promotedSkus, listShopTerms(customerId)) : null;
   const stopped = isPromotionStop(text);
   const declined = stopped || answer?.type === "DECLINED";
   if (stopped) stopPromotions(customerId, text, chat.name);
