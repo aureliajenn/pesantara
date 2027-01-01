@@ -58,11 +58,3 @@ export function Logo({ tone = "default", className = "h-7" }: LogoProps) {
     </svg>
   );
 }
-
-export function LogoMark({ tone = "default", className = "h-7" }: LogoProps) {
-  return (
-    <svg role="img" aria-label="Pesantara" viewBox="6 7 88 86" className={className}>
-      <MarkPaths tone={tone} />
-    </svg>
-  );
-}
