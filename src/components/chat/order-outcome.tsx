@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
-import { BoxIcon, CheckIcon, CloseIcon, OrderIcon, TruckIcon } from "@/components/icons";
+import { REQUEST_LABEL } from "@/components/chat/request-labels";
+import { AnsweredIcon, BoxIcon, CheckIcon, CloseIcon, TruckIcon } from "@/components/icons";
 import { formatClock, formatRupiah } from "@/lib/format";
 import { describeLines } from "@/lib/order-lines";
 import type { OrderOutcome as OrderOutcomeData, ShippingStatus } from "@/lib/types";
@@ -13,6 +14,7 @@ const SHIPPING: Record<ShippingStatus, Status> = {
   CANCELLED: { text: "Dibatalkan", Icon: CloseIcon, color: "text-foreground-soft" },
 };
 const REJECTED: Status = { text: "Ditolak", Icon: CloseIcon, color: "text-foreground-soft" };
+const ANSWERED: Status = { text: "Dijawab", Icon: AnsweredIcon, color: "text-success" };
 const NO_REPLY: Status = {
   text: "Ditutup tanpa balasan",
   Icon: CheckIcon,
@@ -28,7 +30,17 @@ function describeOutcome(outcome: OrderOutcomeData): { title: string; verb: stri
         status: SHIPPING[outcome.shippingStatus],
       };
     case "REJECTED":
-      return { title: "Pesanan ditolak", verb: "Ditolak", status: REJECTED };
+      return {
+        title: outcome.label === "ORDER" ? "Pesanan ditolak" : "Chat ditolak",
+        verb: "Ditolak",
+        status: REJECTED,
+      };
+    case "ANSWERED":
+      return {
+        title: outcome.label === "MANUAL" ? "Ditangani langsung" : "Pertanyaan",
+        verb: "Dijawab",
+        status: ANSWERED,
+      };
     case "NO_REPLY":
       return { title: "Chat ditutup", verb: "Ditutup", status: NO_REPLY };
   }
@@ -37,6 +49,7 @@ function describeOutcome(outcome: OrderOutcomeData): { title: string; verb: stri
 export function OrderOutcome({ outcome }: { outcome: OrderOutcomeData }) {
   const approved = outcome.status === "APPROVED";
   const { title, verb, status } = describeOutcome(outcome);
+  const LabelIcon = REQUEST_LABEL[outcome.label].Icon;
 
   return (
     <article
@@ -47,7 +60,7 @@ export function OrderOutcome({ outcome }: { outcome: OrderOutcomeData }) {
         <span
           className={`grid size-9 shrink-0 place-items-center rounded-lg text-on-primary ${approved ? "bg-primary" : "bg-muted"}`}
         >
-          <OrderIcon className="size-5" />
+          <LabelIcon className="size-5" />
         </span>
         <div className="grid min-w-0 gap-0.5">
           <p className="font-semibold">{title}</p>
@@ -59,7 +72,9 @@ export function OrderOutcome({ outcome }: { outcome: OrderOutcomeData }) {
               <p className="text-small font-semibold">{formatRupiah(outcome.total)}</p>
             </>
           ) : (
-            <p className="text-small text-foreground-soft">Belum ada rincian barang</p>
+            outcome.label === "ORDER" && (
+              <p className="text-small text-foreground-soft">Belum ada rincian barang</p>
+            )
           )}
           <p className={`flex items-center gap-1.5 text-small font-medium ${status.color}`}>
             <status.Icon className="size-3.5" />

@@ -4,16 +4,17 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import {
   approveOrder,
-  closeWaitingChat,
+  closeWithoutReply,
   markChatRead,
   previewOrderEdit,
   redoDraftWithNote,
   rejectDraft,
   retryFailedChat,
   saveOrderEdit,
-  sendDraftedQuestion,
+  sendDraftedText,
   sendOrderReply,
   sendOwnReply,
+  setChatLabel,
   skipOrderReply,
 } from "@/lib/mock-data/chats";
 
@@ -51,6 +52,11 @@ const rejectSchema = z.object({
 const redoSchema = z.object({
   customerId: id,
   note: z.string().trim().min(1).max(200),
+});
+
+const labelSchema = z.object({
+  customerId: id,
+  label: z.enum(["ORDER", "QUESTION", "MANUAL"]),
 });
 
 const orderReplySchema = z.object({
@@ -118,13 +124,19 @@ export async function retryProcessing(customerId: string) {
   revalidatePath("/", "layout");
 }
 
-export async function sendQuestion(input: z.input<typeof replySchema>) {
+export async function sendDraft(input: z.input<typeof replySchema>) {
   const { customerId, messageId, text } = replySchema.parse(input);
-  await sendDraftedQuestion(customerId, messageId, text);
+  await sendDraftedText(customerId, messageId, text);
   revalidatePath("/", "layout");
 }
 
 export async function closeChat(customerId: string) {
-  await closeWaitingChat(id.parse(customerId));
+  await closeWithoutReply(id.parse(customerId));
+  revalidatePath("/", "layout");
+}
+
+export async function changeLabel(input: z.input<typeof labelSchema>) {
+  const { customerId, label } = labelSchema.parse(input);
+  await setChatLabel(customerId, label);
   revalidatePath("/", "layout");
 }

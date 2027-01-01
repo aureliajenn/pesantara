@@ -1,4 +1,4 @@
-import { setOrderDraft } from "@/lib/mock-data/order-cards";
+import { findItem, getItem, hasOrderDraft, setOrderDraft } from "@/lib/mock-data/order-cards";
 import type { QuestionCard } from "@/lib/types";
 
 const QUESTIONS: Record<string, QuestionCard> = {
@@ -12,45 +12,46 @@ const QUESTIONS: Record<string, QuestionCard> = {
   },
 };
 
-const store = globalThis as typeof globalThis & {
-  mockQuestions?: Record<string, QuestionCard | null>;
+const UNREADABLE: QuestionCard = {
+  unclear: ["Barang, ukuran, atau jumlah belum jelas."],
+  question: "Boleh ditulis lagi nama barang, ukuran, dan jumlah yang dipesan?",
 };
+
+// What the customer already said about the unclear item.
+const KNOWN_LINES: Record<string, { amount: number; words: string }> = {
+  anggrek: { amount: 5, words: "sprei bunga biru 5" },
+};
+
+const store = globalThis as typeof globalThis & { mockQuestions?: Record<string, QuestionCard> };
 
 export function getQuestionCard(customerId: string): QuestionCard | null {
-  const changed = store.mockQuestions?.[customerId];
-  return changed === undefined ? (QUESTIONS[customerId] ?? null) : changed;
+  if (hasOrderDraft(customerId)) return null;
+  return store.mockQuestions?.[customerId] ?? QUESTIONS[customerId] ?? UNREADABLE;
 }
 
-const SKU_BY_ANSWER: Record<string, Record<string, string>> = {
-  melati: { king: "SPR-MLB-180", queen: "SPR-MLB-160" },
-  mawar: { king: "SPR-MWB-180", queen: "SPR-MWB-160" },
-};
-
-// Imitates the agent: the note can name the product, the size, or both.
+// Imitates the agent: asks again for whatever the note leaves out.
 export function redoQuestionWithNote(customerId: string, note: string) {
-  const wanted = note.toLowerCase().replace(/\b(bukan|jangan)\s+(yang\s+)?\S+/g, "");
-  const product = wanted.match(/\b(melati|mawar)\b/)?.[0];
-  const size = wanted.match(/\b(king|queen)\b/)?.[0];
-  if (!product) return;
+  const sku = findItem(note);
+  if (!sku) return;
+  const known = KNOWN_LINES[customerId];
+  const name = getItem(sku).name;
+  const product = name.replace(/ (King|Queen|\d+x\d+)$/, "");
+  const sizeKnown = product === name || /\b(king|queen)\b/i.test(note);
+  const amount = Number(note.match(/\b\d+\b/)?.[0]) || known?.amount;
 
-  const questions = (store.mockQuestions ??= {});
-  if (size) {
-    questions[customerId] = null;
+  if (sizeKnown && amount) {
     setOrderDraft(customerId, {
-      lines: [
-        {
-          id: "1",
-          sku: SKU_BY_ANSWER[product][size],
-          requested: 5,
-          customerWords: "sprei bunga biru 5",
-        },
-      ],
+      lines: [{ id: "1", sku, requested: amount, customerWords: known?.words }],
     });
     return;
   }
-  const name = product === "melati" ? "Melati Biru" : "Mawar Biru";
-  questions[customerId] = {
-    unclear: ["Ukuran belum disebut."],
-    question: `Untuk Sprei ${name}, ukurannya King 180x200 atau Queen 160x200?`,
+  (store.mockQuestions ??= {})[customerId] = {
+    unclear: [
+      ...(sizeKnown ? [] : ["Ukuran belum disebut."]),
+      ...(amount ? [] : ["Jumlah belum disebut."]),
+    ],
+    question: sizeKnown
+      ? `Untuk ${name}, mau pesan berapa buah?`
+      : `Untuk ${product}, ukurannya King 180x200 atau Queen 160x200?${amount ? "" : " Jumlahnya berapa?"}`,
   };
 }

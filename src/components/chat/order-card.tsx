@@ -4,6 +4,7 @@ import { useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { approve } from "@/app/(sales)/chat/actions";
 import { AmountRow } from "@/components/chat/amount-row";
+import { CardHeading } from "@/components/chat/card-heading";
 import { CardStatus } from "@/components/chat/card-status";
 import { DraftActions } from "@/components/chat/draft-actions";
 import { OrderEditForm } from "@/components/chat/order-edit-form";
@@ -140,7 +141,7 @@ export function OrderCard({ card, customerId, customerName, discountPercent }: O
       <CardStatus icon={<CheckIcon className="text-success" />}>Draf siap dicek</CardStatus>
       <div className="grid grid-cols-1 gap-5 p-4 lg:p-5">
         <div className="grid grid-cols-1 gap-4">
-          <h3 className="text-heading font-semibold">Rincian pesanan</h3>
+          <CardHeading title="Rincian pesanan" customerId={customerId} label="ORDER" />
           <ul className="grid grid-cols-1 gap-4">
             {card.lines.map((line) => (
               <LineItem key={line.id} line={line} />
@@ -180,12 +181,13 @@ export function OrderCard({ card, customerId, customerName, discountPercent }: O
       </div>
       <DraftActions
         customerId={customerId}
-        primaryLabel={`Setujui pesanan, ${formatRupiah(card.total)}`}
-        primaryDisabled={card.lines.some((line) => line.quantity < 1)}
-        onPrimary={() => approve({ customerId, revision: card.revision, rememberTerm })}
-        editLabel="Ubah pesanan"
+        primary={{
+          label: `Setujui pesanan, ${formatRupiah(card.total)}`,
+          disabled: card.lines.some((line) => line.quantity < 1),
+          onClick: () => approve({ customerId, revision: card.revision, rememberTerm }),
+        }}
+        edit={{ label: "Ubah pesanan", onClick: () => setEditing(true) }}
         editButtonRef={editButtonRef}
-        onEdit={() => setEditing(true)}
         notePlaceholder="Dia minta yang queen, bukan king"
       />
     </section>
