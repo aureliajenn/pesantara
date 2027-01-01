@@ -1,5 +1,5 @@
 import type { ComponentType } from "react";
-import { CheckIcon, ClockIcon, DoubleCheckIcon, ErrorIcon } from "@/components/icons";
+import { CheckIcon, ClockIcon, DoubleCheckIcon, ErrorIcon, PromotionIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { formatClock } from "@/lib/format";
 import type { DeliveryStatus, Message, MessageSender } from "@/lib/types";
@@ -38,6 +38,12 @@ export function MessageBubble({
         }`}
       >
         <span className="sr-only">{own ? "Anda: " : `${otherName}: `}</span>
+        {message.promotionId && (
+          <p className="flex items-center gap-1 text-caption font-semibold text-link">
+            <PromotionIcon className="size-3.5" />
+            Promosi
+          </p>
+        )}
         <p className="wrap-anywhere whitespace-pre-line">{message.text}</p>
         <p className="mt-1 flex items-center justify-end gap-2 text-caption text-foreground-soft">
           <time dateTime={message.createdAt}>{formatClock(message.createdAt)}</time>

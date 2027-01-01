@@ -23,6 +23,7 @@ export type Message = {
   createdAt: string;
   // Sales messages and messages shown to the customer have one.
   deliveryStatus: DeliveryStatus | null;
+  promotionId?: string;
 };
 
 export type ChatSummary = {
@@ -253,3 +254,54 @@ export type OrderChangePreview = {
   // Null when there is not enough stock for the change.
   order: Order | null;
 };
+
+export type PromotionStatus =
+  | "PROPOSED"
+  | "REJECTED_BY_SALES"
+  | "SENT"
+  | "SEND_FAILED"
+  | "ACCEPTED"
+  | "DECLINED"
+  | "USED"
+  | "EXPIRED";
+
+export type PromotionDraftItem = { sku: string; discountPercent: number };
+
+export type PromotionItem = PromotionDraftItem & {
+  itemName: string;
+  unitPrice: number;
+  offerPrice: number;
+  onHand: number;
+  freeStock: number;
+  daysInWarehouse: number;
+};
+
+export type Promotion = {
+  id: string;
+  customerId: string;
+  customerName: string;
+  items: PromotionItem[];
+  reason: string;
+  status: PromotionStatus;
+  // Null until the message is sent.
+  validUntil: string | null;
+  // Exactly what the customer gets or got.
+  message: string;
+  deliveryStatus: DeliveryStatus | null;
+  answer: string | null;
+  note: string | null;
+  blockedReason: "OPTED_OUT" | "OUT_OF_STOCK" | null;
+  steps: ProcessStep[];
+};
+
+export type PromotionShop = {
+  id: string;
+  name: string;
+  acceptsPromotions: boolean;
+  // Items that are already in an open promotion for this shop.
+  openItems: { sku: string; promotionId: string }[];
+};
+
+export type PromotionProduct = Omit<PromotionItem, "discountPercent" | "offerPrice">;
+
+export type PromotionSearch = { running: boolean; foundCount: number };
