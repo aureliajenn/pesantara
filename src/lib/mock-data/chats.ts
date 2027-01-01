@@ -68,6 +68,7 @@ const LABEL_NAMES: Record<RequestLabel, string> = {
   QUESTION: "Pertanyaan",
   MANUAL: "Perlu ditangani langsung",
 };
+const NEW_SHOP_DISCOUNT = 3;
 const AGENT_WORK_MS = 6000;
 const COMPLAINT_REASON =
   "Pelanggan mengeluhkan barang cacat dan meminta retur. Keputusan retur harus dari sales.";
@@ -733,13 +734,34 @@ const OPEN_STATUSES: RequestStatus[] = [
   "FAILED",
 ];
 
+// A shop appears in the sales list after its first message.
+function addChat(shop: { id: string; name: string }): StoredChat {
+  const chat: StoredChat = {
+    ...shop,
+    discount: NEW_SHOP_DISCOUNT,
+    label: "QUESTION",
+    status: "ANSWERED",
+    unread: 0,
+    messages: [],
+    outcomes: [],
+    orders: [],
+    orderReply: null,
+    staleDrafts: [],
+    draftReadyAt: null,
+    manualReason: COMPLAINT_REASON,
+    steps: [],
+  };
+  getStore().push(chat);
+  return chat;
+}
+
 export async function receiveCustomerMessage(
-  customerId: string,
+  shop: { id: string; name: string },
   messageId: string,
   text: string,
 ): Promise<void> {
-  const chat = findChat(customerId);
-  if (!chat) throw new Error("Chat not found");
+  const customerId = shop.id;
+  const chat = findChat(customerId) ?? addChat(shop);
   if (chat.messages.some((message) => message.id === messageId)) return;
 
   const open = OPEN_STATUSES.includes(chat.status);
@@ -775,7 +797,7 @@ export function markReadByCustomer(customerId: string) {
 
 export function getAgentView(customerId: string) {
   const chat = findChat(customerId);
-  if (!chat) return { messages: [], orders: [], discountPercent: 0 };
+  if (!chat) return { messages: [], orders: [], discountPercent: NEW_SHOP_DISCOUNT };
   let unread = chat.unread;
   const messages = chat.messages.toReversed().map((message): Message => {
     if (message.sender === "SALES") return message;

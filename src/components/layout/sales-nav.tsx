@@ -3,13 +3,13 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
+import { SignOutButton } from "@/components/auth/sign-out-button";
 import { Logo } from "@/components/brand/logo";
 import {
   BoxIcon,
   ChatIcon,
   CustomersIcon,
   HomeIcon,
-  LogOutIcon,
   MoreIcon,
   OrderIcon,
   PromotionIcon,
@@ -90,10 +90,7 @@ export function SalesSidebar({ user, unreadShops = 0 }: SalesNavProps) {
           <p className="truncate font-semibold">{user.name}</p>
           <p className="text-small text-muted">{user.role}</p>
         </div>
-        <Link href="/" className={`${SIDE_LINK} [&_svg]:text-danger`}>
-          <LogOutIcon />
-          Keluar
-        </Link>
+        <SignOutButton role="sales" />
       </div>
     </aside>
   );
@@ -103,10 +100,7 @@ export function SalesTopBar() {
   return (
     <header className="flex h-13 shrink-0 items-center justify-between border-b border-border bg-surface pr-2 pl-4 group-has-data-conversation/shell:hidden lg:hidden">
       <LogoLink />
-      <Link href="/" className={`${SIDE_LINK} [&_svg]:text-danger`}>
-        <LogOutIcon />
-        Keluar
-      </Link>
+      <SignOutButton role="sales" />
     </header>
   );
 }

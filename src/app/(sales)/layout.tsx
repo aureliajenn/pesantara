@@ -1,11 +1,11 @@
 import { SalesBottomNav, SalesSidebar, SalesTopBar } from "@/components/layout/sales-nav";
 import { getUnreadShopCount } from "@/lib/mock-data/chats";
+import { requireSalesUser } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
-const user = { name: "Rani", role: "Sales" };
-
 export default async function SalesLayout({ children }: { children: React.ReactNode }) {
+  const user = await requireSalesUser();
   const unreadShops = await getUnreadShopCount().catch(() => 0);
 
   return (
