@@ -2,7 +2,13 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { getOrderLines } from "./order-cards";
 import { getQuestionCard } from "./question-cards";
 import { readAmount, readInvalidAmount } from "./read-amount";
-import { readFollowUp, readNewRequest } from "./read-chat";
+import {
+  askWhetherToOrder,
+  getDoubtfulItems,
+  isDoubtful,
+  readFollowUp,
+  readNewRequest,
+} from "./read-chat";
 
 const SHOP = "toko-uji";
 
@@ -72,5 +78,41 @@ describe("barang yang tidak dijual", () => {
     expect(getQuestionCard(SHOP)?.unclear).toEqual(["“sprei polos abu” tidak ada di katalog."]);
     readNewRequest(SHOP, "sprei biru king 5", undefined);
     expect(getQuestionCard(SHOP)?.unclear).toEqual(["Barang, ukuran, atau jumlah belum jelas."]);
+  });
+});
+
+describe("belum pasti pesan", () => {
+  function receiveDoubt(text: string) {
+    readNewRequest(SHOP, text, undefined);
+    expect(isDoubtful(text)).toBe(true);
+    askWhetherToOrder(SHOP);
+    expect(lines()).toEqual([]);
+  }
+
+  it("menunggu pelanggan memastikan", () => {
+    receiveDoubt("Kayaknya mau sprei laut biru queen 10, nanti aku kabarin ya");
+    readFollowUp(SHOP, "makasih kak", undefined);
+    expect(getDoubtfulItems(SHOP)).toHaveLength(1);
+    readFollowUp(SHOP, "Jadi ya Kak, nanti sore kirim", undefined);
+    expect(lines()).toEqual([["SPR-LTB-160", 10]]);
+  });
+
+  it("memakai jumlah baru dari pelanggan", () => {
+    receiveDoubt("mungkin sprei laut biru queen 10");
+    readFollowUp(SHOP, "jadi, 5 aja", undefined);
+    expect(lines()).toEqual([["SPR-LTB-160", 5]]);
+  });
+
+  it("menanyakan jumlah yang belum disebut setelah pelanggan pasti", () => {
+    receiveDoubt("kayaknya mau sprei laut biru queen");
+    readFollowUp(SHOP, "iya jadi", undefined);
+    expect(getDoubtfulItems(SHOP)).toBeUndefined();
+    expect(getQuestionCard(SHOP)?.unclear[0]).toContain("jumlah belum disebut");
+  });
+
+  it("tidak membuat pesanan kalau pelanggan menolak", () => {
+    receiveDoubt("mungkin sprei laut biru queen 10");
+    expect(readFollowUp(SHOP, "nggak dulu ya", undefined)).toBe("QUESTION");
+    expect(lines()).toEqual([]);
   });
 });

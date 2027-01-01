@@ -2,6 +2,7 @@ import { closeChat } from "@/app/(sales)/chat/actions";
 import { CardHeading } from "@/components/chat/card-heading";
 import { CardStatus } from "@/components/chat/card-status";
 import { DraftActions } from "@/components/chat/draft-actions";
+import { FactList } from "@/components/chat/fact-list";
 import { CheckIcon, WarningIcon } from "@/components/icons";
 import { Alert } from "@/components/ui/alert";
 import type { AnswerCard as AnswerCardData } from "@/lib/types";
@@ -28,25 +29,7 @@ export function AnswerCard({ card, customerId, onSend, onEdit }: AnswerCardProps
       )}
       <div className="grid grid-cols-1 gap-4 p-4 lg:p-5">
         <CardHeading title={title} customerId={customerId} label="QUESTION" />
-        {facts.length > 0 && (
-          <div className="grid grid-cols-1 gap-2">
-            <h4 className="font-semibold">Data yang dipakai</h4>
-            <dl className="grid gap-1">
-              {facts.map((fact) => (
-                <div
-                  key={fact.label}
-                  className="grid grid-cols-[8rem_minmax(0,1fr)] items-baseline gap-3"
-                >
-                  <dt className="text-muted">{fact.label}</dt>
-                  <dd className="wrap-anywhere">
-                    <span className="font-medium">{fact.value}</span>{" "}
-                    <span className="text-small text-muted">({fact.source})</span>
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-        )}
+        {facts.length > 0 && <FactList facts={facts} />}
         {missing && (
           <Alert tone="warning" title="Data tidak ditemukan">
             {missing} Tulis balasan sendiri, atau minta agent mengulang dengan catatan.

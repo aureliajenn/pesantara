@@ -46,7 +46,17 @@ import {
   thankForAnswer,
 } from "@/lib/mock-data/read-promotion";
 import { listShopTerms, saveTerm } from "@/lib/mock-data/learned-terms";
-import { getOpenItems, readFollowUp, readNewRequest } from "@/lib/mock-data/read-chat";
+import { buildDoubtCard } from "@/lib/mock-data/doubt-cards";
+import {
+  askWhetherToOrder,
+  forgetPendingItems,
+  getDoubtfulItems,
+  getOpenItems,
+  isDoubtful,
+  readFollowUp,
+  readNewRequest,
+  redoDoubtWithNote,
+} from "@/lib/mock-data/read-chat";
 import { getQuestionCard, redoQuestionWithNote } from "@/lib/mock-data/question-cards";
 import { formatRupiah } from "@/lib/format";
 import { describeLines } from "@/lib/order-lines";
@@ -326,7 +336,7 @@ function agentCalls(chat: StoredChat): ToolCall[] {
         : []),
     ];
   }
-  const question = getQuestionCard(chat.id);
+  const question = draftedQuestionFor(chat);
   const order = question ? null : buildOrderCard(withOffers(chat), []);
   if (!order) {
     return [
@@ -476,8 +486,13 @@ function orderCardFor(chat: StoredChat) {
   return buildOrderCard(withOffers(chat), otherWaitingShops(chat));
 }
 
+function draftedQuestionFor(chat: StoredChat) {
+  const doubtful = getDoubtfulItems(chat.id);
+  return doubtful ? buildDoubtCard(withOffers(chat), doubtful) : getQuestionCard(chat.id);
+}
+
 function questionCardFor(chat: StoredChat) {
-  return isWaiting(chat, "ORDER") ? getQuestionCard(chat.id) : null;
+  return isWaiting(chat, "ORDER") ? draftedQuestionFor(chat) : null;
 }
 
 function answerCardFor(chat: StoredChat) {
@@ -772,7 +787,9 @@ export async function redoDraftWithNote(customerId: string, note: string): Promi
   if (!addStaleDraft(chat, `Diminta ulang oleh ${SALES_NAME}. Catatan: “${note}”`)) return;
   logSales(chat, "Sales meminta agent mengulang", `Catatan: “${note}”`);
   if (order) redraftWithNote(customerId, note);
-  else if (question) redoQuestionWithNote(customerId, note);
+  else if (question) {
+    if (!redoDoubtWithNote(customerId, note)) redoQuestionWithNote(customerId, note);
+  }
   else redoAnswerWithNote(customerId, note);
   startAgent(chat);
 }
@@ -845,8 +862,9 @@ export async function receiveCustomerMessage(
   const answer = promotion ? readPromotionAnswer(text, promotedSkus, listShopTerms(customerId)) : null;
   const stopped = isPromotionStop(text);
   const declined = stopped || answer?.type === "DECLINED";
+  const doubtful = isDoubtful(text);
   if (stopped) stopPromotions(customerId, text, chat.name);
-  else if (promotion && answer && answer.type !== "QUESTION") {
+  else if (promotion && answer && answer.type !== "QUESTION" && !(doubtful && answer.type === "ACCEPTED")) {
     recordAnswer(promotion, answer.type, text, chat.name);
   }
   if (open && declined && (answerCardFor(chat)?.replyNeeded ?? true)) {
@@ -865,7 +883,10 @@ export async function receiveCustomerMessage(
   // Steps of an interrupted run are dropped.
   chat.steps = chat.steps.filter((step) => Date.parse(step.at) <= Date.now());
   addCustomerMessage(chat, messageId, text);
-  if (!open) clearPromotionQuestion(customerId);
+  if (!open) {
+    clearPromotionQuestion(customerId);
+    forgetPendingItems(customerId);
+  }
   if (open && chat.label === "MANUAL") {
     // Sales handles the whole chat, so nothing is drafted.
   } else if (declined) {
@@ -891,6 +912,7 @@ export async function receiveCustomerMessage(
     chat.label = readNewRequest(customerId, text, pastOrdersFor(chat)[0]);
     chat.manualReason = COMPLAINT_REASON;
   }
+  if (chat.label === "ORDER" && doubtful) askWhetherToOrder(customerId);
   startAgent(chat);
 }
 

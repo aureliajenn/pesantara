@@ -19,7 +19,11 @@ import type { PastOrder, RequestLabel } from "@/lib/types";
 
 // Imitates the agent that reads customer messages. The backend replaces this file.
 
-const store = globalThis as typeof globalThis & { mockPendingItems?: Record<string, ReadItem[]> };
+const store = globalThis as typeof globalThis & {
+  mockPendingItems?: Record<string, ReadItem[]>;
+  // Shops that did not say yet whether they want to order the pending items.
+  mockDoubts?: Record<string, boolean>;
+};
 
 export type ReadItem = {
   words: string;
@@ -33,6 +37,11 @@ export type ReadItem = {
 };
 
 export const COMPLAINT = /cacat|retur|rusak|robek|komplain|salah kirim/i;
+const DOUBT =
+  /\b(kayaknya|kayanya|kyknya|sepertinya|mungkin|pikir-pikir|(mikir|pikir|tanya|cek|lihat) dulu|bel[uo]m (pasti|tau|tahu))\b|\bnanti\s+((aku|saya|gue|gw)\s+)?(di)?(kabar|info)/i;
+const YES = /\b(jadi|iya|ya|oke|ok|boleh|lanjut|deal|gas|kirim|siap|mau)\b/i;
+const NO = /\b(belum|blm|jangan|tidak|gak|ga|nggak|ngga|enggak)\b/i;
+const DECLINES = /^\W*(kak\W+)?(nanti|belum|blm|jangan|tidak|gak|ga|nggak|ngga|enggak)\b/i;
 const SMALL_TALK = /^(makasih|terima ?kasih|oke|ok|sip|siap)\b[^\d]*$/i;
 const ORDER_STATUS = /(sudah|udah|kapan).*(dikirim|sampai|jalan)|status pesanan/i;
 const PATTERN = /\b(melati|mawar|laut|senja|awan)\b/i;
@@ -147,8 +156,9 @@ function isComplete(item: ReadItem): item is ReadItem & { sku: string; amount: n
   return item.sku !== undefined && item.amount !== undefined;
 }
 
-function forgetPendingItems(customerId: string) {
+export function forgetPendingItems(customerId: string) {
   delete (store.mockPendingItems ??= {})[customerId];
+  delete store.mockDoubts?.[customerId];
 }
 
 function draftOrder(
@@ -173,6 +183,7 @@ function draftOrder(
 }
 
 function askAbout(customerId: string, items: ReadItem[]) {
+  forgetPendingItems(customerId);
   (store.mockPendingItems ??= {})[customerId] = items;
   const unclear = items.filter((item) => !isComplete(item));
   setQuestion(customerId, {
@@ -218,6 +229,38 @@ function getPendingItems(customerId: string): ReadItem[] | undefined {
   return store.mockPendingItems[customerId];
 }
 
+export function isDoubtful(text: string) {
+  return DOUBT.test(text);
+}
+
+// Nothing is drafted until the customer confirms (F01 rule 6).
+export function askWhetherToOrder(customerId: string) {
+  const items = getOpenItems(customerId, "").filter((item) => !item.notSold);
+  if (!items.length) return;
+  setQuestion(customerId, null);
+  (store.mockPendingItems ??= {})[customerId] = items;
+  (store.mockDoubts ??= {})[customerId] = true;
+}
+
+export function getDoubtfulItems(customerId: string) {
+  return store.mockDoubts?.[customerId] ? getPendingItems(customerId) : undefined;
+}
+
+// Uses what the customer or sales adds, as if the order was certain.
+function continueDoubtfulOrder(customerId: string, items: ReadItem[], text: string) {
+  if (!items.every(isComplete)) return readAnswer(customerId, items, text);
+  draftOrder(customerId, items);
+  readFollowUp(customerId, text, undefined);
+}
+
+export function redoDoubtWithNote(customerId: string, note: string) {
+  const items = getDoubtfulItems(customerId);
+  if (!items) return false;
+  continueDoubtfulOrder(customerId, items, note);
+  askWhetherToOrder(customerId);
+  return true;
+}
+
 // What the open request already holds, before a promotion answer is added to it.
 export function getOpenItems(customerId: string, lastText: string): ReadItem[] {
   const lines = getOrderLines(customerId);
@@ -256,6 +299,20 @@ function answerOrderStatus(customerId: string, latestOrder: PastOrder | undefine
       missing: null,
       answer: `Halo Kak. Pesanan ${orderNumber} (${items}) ${status.text}. Ada lagi yang bisa kami bantu?`,
       replyNeeded: true,
+    },
+  });
+}
+
+// Used when the customer decides not to order and nothing was drafted.
+export function thankForInterest(customerId: string) {
+  setTopic(customerId, {
+    type: "ready",
+    card: {
+      title: "Batal memesan",
+      facts: [],
+      missing: null,
+      answer: "Baik Kak, tidak apa-apa. Kabari saja kalau mau pesan lagi.",
+      replyNeeded: false,
     },
   });
 }
@@ -343,6 +400,19 @@ export function readFollowUp(
   text: string,
   latestOrder: PastOrder | undefined,
 ): RequestLabel {
+  const doubtful = getDoubtfulItems(customerId);
+  if (doubtful) {
+    if (DECLINES.test(text) && !readAmount(text) && !isDoubtful(text)) {
+      forgetPendingItems(customerId);
+      thankForInterest(customerId);
+      return "QUESTION";
+    }
+    continueDoubtfulOrder(customerId, doubtful, text);
+    const confirmed =
+      (YES.test(text) || readAmount(text)) && !NO.test(text) && !/\?|\bberapa\b/i.test(text);
+    if (!confirmed) askWhetherToOrder(customerId);
+    return "ORDER";
+  }
   const items = readRequestedItems(text, listShopTerms(customerId));
   const pending = getPendingItems(customerId);
   if (pending) {

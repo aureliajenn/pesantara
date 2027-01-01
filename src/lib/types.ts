@@ -133,14 +133,18 @@ export type StaleDraft = {
   reason: string;
 };
 
+export type Fact = { label: string; value: string; source: string };
+
 export type QuestionCard = {
   unclear: string[];
   question: string;
+  // Set when the customer may not want to order yet.
+  doubt?: { facts: Fact[] };
 };
 
 export type AnswerCard = {
   title: string;
-  facts: { label: string; value: string; source: string }[];
+  facts: Fact[];
   missing: string | null;
   // Null when the system has no data to answer with.
   answer: string | null;

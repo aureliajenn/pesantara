@@ -125,6 +125,16 @@ function stockWarnings(line: DraftLine, waitingShops: WaitingShop[]): StockWarni
   return warnings;
 }
 
+// Prices items that are not drafted yet, as an order card would.
+export function priceItems(shop: Shop, items: { sku: string; amount: number }[]) {
+  const lines = items.map(({ sku, amount }, index) => ({
+    id: String(index),
+    sku,
+    requested: amount,
+  }));
+  return buildFromDraft({ lines }, shop, []);
+}
+
 export function buildOrderCard(shop: Shop, waitingShops: WaitingShop[]): OrderCard | null {
   const draft = getDraft(shop.id);
   return draft ? buildFromDraft(draft, shop, waitingShops) : null;
