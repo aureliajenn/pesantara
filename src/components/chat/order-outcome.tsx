@@ -1,6 +1,7 @@
 import type { ComponentType } from "react";
 import { BoxIcon, CheckIcon, CloseIcon, OrderIcon, TruckIcon } from "@/components/icons";
 import { formatClock, formatRupiah } from "@/lib/format";
+import { describeLines } from "@/lib/order-lines";
 import type { OrderOutcome as OrderOutcomeData, ShippingStatus } from "@/lib/types";
 
 type Status = { text: string; Icon: ComponentType<{ className?: string }>; color: string };
@@ -34,9 +35,7 @@ export function OrderOutcome({ outcome }: { outcome: OrderOutcomeData }) {
           {outcome.lines.length > 0 ? (
             <>
               <p className="text-small text-foreground-soft">
-                {outcome.lines
-                  .map((line) => `${line.quantity > 0 ? `${line.quantity} × ` : ""}${line.itemName}`)
-                  .join(", ")}
+                {describeLines(outcome.lines)}
               </p>
               <p className="text-small font-semibold">{formatRupiah(outcome.total)}</p>
             </>
