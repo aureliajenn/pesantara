@@ -34,7 +34,7 @@ export function MessageBubble({
     <div className={`grid gap-1 ${own ? "justify-items-end" : "justify-items-start"}`}>
       <div
         className={`max-w-[min(88%,35rem)] rounded-2xl px-4 py-2 ${
-          own ? "rounded-br-[5px] bg-primary/15" : "rounded-bl-[5px] bg-surface shadow-sm"
+          own ? "rounded-br-[5px] bg-primary/10" : "rounded-bl-[5px] bg-surface shadow-sm"
         }`}
       >
         <span className="sr-only">{own ? "Anda: " : `${otherName}: `}</span>

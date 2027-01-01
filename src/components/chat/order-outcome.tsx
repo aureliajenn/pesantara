@@ -69,7 +69,7 @@ export function OrderOutcome({
   return (
     <article
       aria-label={title}
-      className={`w-[min(88%,22.5rem)] justify-self-end rounded-panel p-1 ${approved ? "bg-primary/15" : "bg-border"}`}
+      className={`w-[min(88%,22.5rem)] justify-self-end rounded-panel p-1 ${approved ? "bg-primary/10" : "bg-border"}`}
     >
       <div className="flex items-start gap-3 rounded-2xl bg-surface p-3">
         <span

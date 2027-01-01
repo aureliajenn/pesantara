@@ -9,7 +9,7 @@ export function ExampleBubble({ name, own, className = "", children }: ExampleBu
         own ? "justify-self-end rounded-br-[5px] bg-primary text-on-primary" : "justify-self-start rounded-bl-[5px] bg-surface"
       } ${className}`}
     >
-      {name && <span className="mb-1 block text-xs opacity-80">{name}</span>}
+      {name && <span className="mb-1 block text-xs">{name}</span>}
       {children}
     </div>
   );
