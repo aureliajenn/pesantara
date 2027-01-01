@@ -3,6 +3,7 @@
 import { useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { AmountRow } from "@/components/chat/amount-row";
+import { CardStatus } from "@/components/chat/card-status";
 import { OrderActions } from "@/components/chat/order-actions";
 import { OrderEditForm } from "@/components/chat/order-edit-form";
 import { CheckIcon } from "@/components/icons";
@@ -135,10 +136,7 @@ export function OrderCard({ card, customerId, customerName, discountPercent }: O
       aria-label="Draf pesanan"
       className="mt-2 overflow-clip rounded-panel border border-border-strong bg-surface shadow-sm"
     >
-      <p className="flex min-h-11 items-center gap-2 border-b border-border bg-background px-4 font-semibold lg:px-5">
-        <CheckIcon className="size-4.5 text-success" />
-        Draf siap dicek
-      </p>
+      <CardStatus icon={<CheckIcon className="text-success" />}>Draf siap dicek</CardStatus>
       <div className="grid grid-cols-1 gap-5 p-4 lg:p-5">
         <div className="grid grid-cols-1 gap-4">
           <h3 className="text-heading font-semibold">Rincian pesanan</h3>

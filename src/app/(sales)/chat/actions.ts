@@ -7,7 +7,9 @@ import {
   approveOrder,
   markChatRead,
   previewOrderEdit,
+  redoOrderDraft,
   rejectOrder,
+  retryFailedChat,
   saveOrderEdit,
   sendOrderReply,
   skipOrderReply,
@@ -42,6 +44,11 @@ const editSchema = z.object({
 const rejectSchema = z.object({
   customerId: id,
   reason: z.string().trim().min(1).max(200),
+});
+
+const redoSchema = z.object({
+  customerId: id,
+  note: z.string().trim().min(1).max(200),
 });
 
 const orderReplySchema = z.object({
@@ -96,4 +103,15 @@ export async function saveEdit(input: z.input<typeof editSchema>) {
   const saved = await saveOrderEdit(customerId, edit);
   revalidatePath("/", "layout");
   return saved;
+}
+
+export async function redoDraft(input: z.input<typeof redoSchema>) {
+  const { customerId, note } = redoSchema.parse(input);
+  await redoOrderDraft(customerId, note);
+  revalidatePath("/", "layout");
+}
+
+export async function retryProcessing(customerId: string) {
+  await retryFailedChat(id.parse(customerId));
+  revalidatePath("/", "layout");
 }
