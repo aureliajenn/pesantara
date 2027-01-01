@@ -20,6 +20,16 @@ const fullDate = new Intl.DateTimeFormat("id-ID", {
   year: "numeric",
 });
 
+const wholeNumber = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 });
+
+export function formatRupiah(amount: number) {
+  return `${amount < 0 ? "−" : ""}Rp${wholeNumber.format(Math.abs(amount))}`;
+}
+
+export function formatDate(iso: string) {
+  return fullDate.format(new Date(iso));
+}
+
 export function formatClock(iso: string) {
   return clock.format(new Date(iso));
 }

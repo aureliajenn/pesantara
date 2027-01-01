@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatChatDay, formatChatTime } from "./format";
+import { formatChatDay, formatChatTime, formatDate, formatRupiah } from "./format";
 
 // 1 Januari 2027, 00.30 WIB
 const now = new Date("2026-12-31T17:30:00Z");
@@ -23,5 +23,22 @@ describe("formatChatDay", () => {
     expect(formatChatDay("2026-12-31T17:05:00Z", now)).toBe("Hari ini");
     expect(formatChatDay("2026-12-31T16:59:00Z", now)).toBe("Kemarin");
     expect(formatChatDay("2026-12-29T03:00:00Z", now)).toBe("29 Desember 2026");
+  });
+});
+
+describe("formatRupiah", () => {
+  it("memakai titik sebagai pemisah ribuan", () => {
+    expect(formatRupiah(7_050_000)).toBe("Rp7.050.000");
+    expect(formatRupiah(0)).toBe("Rp0");
+  });
+
+  it("menaruh tanda minus di depan Rp", () => {
+    expect(formatRupiah(-450_000)).toBe("−Rp450.000");
+  });
+});
+
+describe("formatDate", () => {
+  it("memakai tanggal WIB", () => {
+    expect(formatDate("2026-12-31T17:05:00Z")).toBe("1 Januari 2027");
   });
 });
