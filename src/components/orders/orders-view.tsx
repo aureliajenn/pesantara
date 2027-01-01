@@ -13,6 +13,7 @@ import { FilterTabs } from "@/components/ui/filter-tabs";
 import { SearchField } from "@/components/ui/search-field";
 import { SelectField } from "@/components/ui/select-field";
 import { EmptyState } from "@/components/ui/states";
+import { changeParams } from "@/lib/change-params";
 import { ordersToCsv } from "@/lib/order-csv";
 import { SHIPPING_LABEL } from "@/lib/order-status";
 import type { Order, ShippingStatus, ShopOrderSummary } from "@/lib/types";
@@ -33,17 +34,6 @@ const SORTS = {
 type Sort = keyof typeof SORTS;
 
 const SORT_OPTIONS = Object.entries(SORTS).map(([value, { label }]) => ({ value, label }));
-
-// The address keeps the open order and shop, so both can be linked to.
-function changeParams(changes: Record<string, string | null>) {
-  const params = new URLSearchParams(window.location.search);
-  for (const [key, value] of Object.entries(changes)) {
-    if (value === null) params.delete(key);
-    else params.set(key, value);
-  }
-  const query = params.toString();
-  window.history.pushState(null, "", query ? `?${query}` : window.location.pathname);
-}
 
 function downloadCsv(orders: Order[]) {
   const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(new Date());

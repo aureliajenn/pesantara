@@ -20,6 +20,12 @@ const fullDate = new Intl.DateTimeFormat("id-ID", {
   year: "numeric",
 });
 
+const dayAndMonth = new Intl.DateTimeFormat("id-ID", {
+  timeZone: TIME_ZONE,
+  day: "numeric",
+  month: "long",
+});
+
 const wholeNumber = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 });
 
 export function formatRupiah(amount: number) {
@@ -37,6 +43,10 @@ export function formatDuration(ms: number) {
 
 export function formatDate(iso: string) {
   return fullDate.format(new Date(iso));
+}
+
+export function formatDayAndMonth(iso: string) {
+  return dayAndMonth.format(new Date(iso));
 }
 
 export function formatClock(iso: string) {

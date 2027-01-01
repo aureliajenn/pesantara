@@ -24,6 +24,7 @@ import {
   seedOrders,
   summarizeShops,
 } from "@/lib/mock-data/orders";
+import { seededPromotionMessages } from "@/lib/mock-data/promotions";
 import { readFollowUp, readNewRequest } from "@/lib/mock-data/read-chat";
 import { getQuestionCard, redoQuestionWithNote } from "@/lib/mock-data/question-cards";
 import { formatRupiah } from "@/lib/format";
@@ -398,7 +399,12 @@ function seed(): StoredChat[] {
     manualReason: COMPLAINT_REASON,
     steps: [],
   }));
-  for (const chat of chats) chat.steps = seedSteps(chat);
+  for (const chat of chats) {
+    chat.steps = seedSteps(chat);
+    chat.messages = [...chat.messages, ...seededPromotionMessages(chat)].sort((a, b) =>
+      a.createdAt.localeCompare(b.createdAt),
+    );
+  }
   return chats;
 }
 
@@ -903,4 +909,26 @@ export async function changeOrder(
   }
   if (notifyCustomer) await addSalesReply(chat.id, crypto.randomUUID(), message);
   return true;
+}
+
+export function listShops() {
+  return getStore().map(({ id, name, status, messages }) => ({
+    id,
+    name,
+    hasOpenRequest: OPEN_STATUSES.includes(status),
+    messages,
+  }));
+}
+
+export function addPromotionMessage(customerId: string, promotionId: string, text: string) {
+  const chat = findChat(customerId);
+  if (!chat) throw new Error("Chat not found");
+  chat.messages.push({
+    id: `promotion-${promotionId}`,
+    sender: "SALES",
+    text,
+    createdAt: new Date().toISOString(),
+    deliveryStatus: "SENT",
+    promotionId,
+  });
 }

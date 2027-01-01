@@ -31,7 +31,7 @@ type Draft = {
 };
 
 const OFFER_VALID_MS = 7 * 24 * 60 * 60 * 1000;
-const MAX_OFFER_PERCENT = 15;
+export const MAX_OFFER_PERCENT = 15;
 
 type CatalogItem = { name: string; price: number; onHand: number; locked: number; days: number };
 
@@ -327,8 +327,18 @@ export function findItem(note: string, currentSku?: string, taken: string[] = []
 }
 
 export function getItem(sku: string) {
-  const { name, price } = CATALOG[sku];
-  return { name, price, freeStock: freeStock(sku) };
+  const { name, price, onHand, days } = CATALOG[sku];
+  return {
+    name,
+    price,
+    freeStock: freeStock(sku),
+    onHand: onHand - (store.mockShippedStock?.[sku] ?? 0),
+    daysInWarehouse: days,
+  };
+}
+
+export function isItem(sku: string) {
+  return sku in CATALOG;
 }
 
 export function getItemOptions(): ItemOption[] {

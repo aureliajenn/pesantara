@@ -9,7 +9,9 @@ const CURRENT: Partial<Record<RequestStatus, string>> = {
   FAILED: "Berhenti sebelum selesai",
 };
 
-export function ProcessSteps({ steps, status }: { steps: ProcessStep[]; status: RequestStatus }) {
+type ProcessStepsProps = { steps: ProcessStep[]; status?: RequestStatus };
+
+export function ProcessSteps({ steps, status }: ProcessStepsProps) {
   const toolSteps = steps.filter((step) => step.tool);
 
   return (
@@ -38,7 +40,7 @@ export function ProcessSteps({ steps, status }: { steps: ProcessStep[]; status: 
           </li>
         ))}
       </ol>
-      {CURRENT[status] && (
+      {status && CURRENT[status] && (
         <p className="flex items-center gap-2 rounded-xl bg-neutral-soft px-4 py-3 font-semibold">
           {status === "PROCESSING" && <LoaderIcon className="size-4.5 animate-spin" />}
           {CURRENT[status]}
