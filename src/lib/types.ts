@@ -86,6 +86,8 @@ export type OrderCardOffer = {
   offerPrice: number;
 };
 
+export type ItemOption = { sku: string; itemName: string; freeStock: number };
+
 export type OrderCard = {
   // Approval is refused when the card no longer matches this value.
   revision: string;
@@ -97,7 +99,7 @@ export type OrderCard = {
   offers: OrderCardOffer[];
   termToRemember: { term: string; productName: string } | null;
   // Choices and limits for the edit form.
-  itemOptions: { sku: string; itemName: string; freeStock: number }[];
+  itemOptions: ItemOption[];
   maxOfferPercent: number;
 };
 
