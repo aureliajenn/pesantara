@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { AutoRefresh } from "@/components/auto-refresh";
 import { ChatList } from "@/components/chat/chat-list";
 import { ChatPanes } from "@/components/chat/chat-panes";
 import { ReloadButton } from "@/components/ui/reload-button";
@@ -28,6 +29,7 @@ export default function ChatLayout({ children }: { children: React.ReactNode }) 
         </Suspense>
       }
     >
+      <AutoRefresh />
       {children}
     </ChatPanes>
   );

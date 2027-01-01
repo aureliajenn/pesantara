@@ -45,7 +45,7 @@ export function redoQuestionWithNote(customerId: string, note: string) {
     });
     return;
   }
-  (store.mockQuestions ??= {})[customerId] = {
+  setQuestion(customerId, {
     unclear: [
       ...(sizeKnown ? [] : ["Ukuran belum disebut."]),
       ...(amount ? [] : ["Jumlah belum disebut."]),
@@ -53,5 +53,11 @@ export function redoQuestionWithNote(customerId: string, note: string) {
     question: sizeKnown
       ? `Untuk ${name}, mau pesan berapa buah?`
       : `Untuk ${product}, ukurannya King 180x200 atau Queen 160x200?${amount ? "" : " Jumlahnya berapa?"}`,
-  };
+  });
+}
+
+// Null means the message could not be read at all.
+export function setQuestion(customerId: string, question: QuestionCard | null) {
+  setOrderDraft(customerId, null);
+  (store.mockQuestions ??= {})[customerId] = question ?? UNREADABLE;
 }

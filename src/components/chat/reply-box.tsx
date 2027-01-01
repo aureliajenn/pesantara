@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useRef, type FormEvent, type KeyboardEvent, type RefObject } from "react";
 import { ReplyOffer } from "@/components/chat/reply-offer";
 import { SendIcon } from "@/components/icons";
 import { Alert } from "@/components/ui/alert";
@@ -13,6 +13,10 @@ type ReplyBoxProps = {
   text: string;
   onTextChange: (text: string) => void;
   onSend: () => void;
+  label?: string;
+  placeholder?: string;
+  textRef?: RefObject<HTMLTextAreaElement | null>;
+  className?: string;
   // Set while sales edits a drafted reply or question.
   draft?: {
     title: string;
@@ -23,14 +27,24 @@ type ReplyBoxProps = {
   };
 };
 
-export function ReplyBox({ text, onTextChange, onSend, draft }: ReplyBoxProps) {
-  const textRef = useRef<HTMLTextAreaElement>(null);
+export function ReplyBox({
+  text,
+  onTextChange,
+  onSend,
+  label = "Tulis balasan",
+  placeholder = label,
+  textRef: givenTextRef,
+  className = "",
+  draft,
+}: ReplyBoxProps) {
+  const ownTextRef = useRef<HTMLTextAreaElement>(null);
+  const textRef = givenTextRef ?? ownTextRef;
   const editingDraft = draft !== undefined;
   const orderTotal = draft?.orderTotal ?? null;
 
   useEffect(() => {
     if (editingDraft) textRef.current?.focus();
-  }, [editingDraft]);
+  }, [editingDraft, textRef]);
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -45,7 +59,7 @@ export function ReplyBox({ text, onTextChange, onSend, draft }: ReplyBoxProps) {
   return (
     <form
       onSubmit={submit}
-      className="grid max-h-[70dvh] shrink-0 gap-2 overflow-y-auto border-t border-border bg-surface px-3 py-2 lg:px-6 lg:py-3"
+      className={`grid max-h-[70dvh] shrink-0 gap-2 overflow-y-auto border-t border-border bg-surface px-3 py-2 lg:px-6 lg:py-3 ${className}`}
     >
       {draft && (
         <>
@@ -67,8 +81,8 @@ export function ReplyBox({ text, onTextChange, onSend, draft }: ReplyBoxProps) {
           ref={textRef}
           rows={1}
           maxLength={4000}
-          aria-label="Tulis balasan"
-          placeholder="Tulis balasan"
+          aria-label={label}
+          placeholder={placeholder}
           value={text}
           onChange={(event) => onTextChange(event.target.value)}
           onKeyDown={handleKeyDown}

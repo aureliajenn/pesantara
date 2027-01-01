@@ -4,6 +4,7 @@ import type { AnswerCard } from "@/lib/types";
 
 type Topic =
   | { type: "stock" | "price"; sku: string }
+  | { type: "ready"; card: AnswerCard }
   | { type: "small-talk" }
   | { type: "unknown" };
 
@@ -19,6 +20,7 @@ const store = globalThis as typeof globalThis & { mockTopics?: Record<string, To
 export function buildAnswerCard(shop: { id: string; name: string; discount: number }): AnswerCard {
   const topic = store.mockTopics?.[shop.id] ?? TOPICS[shop.id] ?? { type: "unknown" };
 
+  if (topic.type === "ready") return topic.card;
   if (topic.type === "small-talk") {
     return {
       title: "Basa-basi",
@@ -76,10 +78,22 @@ export function buildAnswerCard(shop: { id: string; name: string; discount: numb
 
 // Imitates the agent: reads an item and the word "harga" from the note.
 export function redoAnswerWithNote(customerId: string, note: string) {
-  const current = store.mockTopics?.[customerId] ?? TOPICS[customerId];
-  const currentSku = current && "sku" in current ? current.sku : undefined;
+  const currentSku = getTopicSku(customerId);
   const sku = findItem(note, currentSku) ?? currentSku;
   if (!sku) return;
   const type = /\bharga/i.test(note) ? "price" : "stock";
-  (store.mockTopics ??= {})[customerId] = { type, sku };
+  setTopic(customerId, { type, sku });
+}
+
+export function getTopicSku(customerId: string) {
+  const topic = store.mockTopics?.[customerId] ?? TOPICS[customerId];
+  return topic && "sku" in topic ? topic.sku : undefined;
+}
+
+export function setTopic(customerId: string, topic: Topic) {
+  (store.mockTopics ??= {})[customerId] = topic;
+}
+
+export function clearTopic(customerId: string) {
+  setTopic(customerId, { type: "unknown" });
 }

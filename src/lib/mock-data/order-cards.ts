@@ -81,13 +81,14 @@ const DRAFTS: Record<string, Draft> = {
 };
 
 const store = globalThis as typeof globalThis & {
-  mockAgentDrafts?: Record<string, Draft>;
+  mockAgentDrafts?: Record<string, Draft | null>;
   mockLockedStock?: Record<string, number>;
   mockEditedDrafts?: Record<string, Draft>;
 };
 
 function agentDraft(customerId: string): Draft | undefined {
-  return store.mockAgentDrafts?.[customerId] ?? DRAFTS[customerId];
+  const draft = store.mockAgentDrafts?.[customerId];
+  return draft === undefined ? DRAFTS[customerId] : (draft ?? undefined);
 }
 
 function getDraft(customerId: string): Draft | undefined {
@@ -279,6 +280,7 @@ export function buildOrderReply(card: OrderCard, shop: Shop): OrderReply {
       `Potongan ${shop.name} ${shop.discount}%, ${formatRupiah(-card.discountAmount)}`,
       `Total ${formatRupiah(card.total)}`,
     ].join("\n"),
+    orderTotal: card.total,
     offers: card.offers.map((offer) => ({
       sku: offer.sku,
       itemName: offer.itemName,
@@ -315,6 +317,14 @@ export function getItem(sku: string) {
   return { name, price, freeStock: freeStock(sku) };
 }
 
+export function getOrderLines(customerId: string) {
+  return getDraft(customerId)?.lines ?? [];
+}
+
+export function getDefaultOffers(customerId: string) {
+  return DRAFTS[customerId]?.offers ?? [];
+}
+
 export function hasOrderDraft(customerId: string) {
   return agentDraft(customerId) !== undefined;
 }
@@ -337,9 +347,9 @@ export function redraftWithNote(customerId: string, note: string) {
     return { id: line.id, sku, requested, customerWords: line.customerWords };
   });
   setOrderDraft(customerId, { ...draft, lines });
-  delete store.mockEditedDrafts?.[customerId];
 }
 
-export function setOrderDraft(customerId: string, draft: Draft) {
+export function setOrderDraft(customerId: string, draft: Draft | null) {
   (store.mockAgentDrafts ??= {})[customerId] = draft;
+  delete store.mockEditedDrafts?.[customerId];
 }
