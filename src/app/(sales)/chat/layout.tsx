@@ -1,0 +1,34 @@
+import { Suspense } from "react";
+import { ChatList } from "@/components/chat/chat-list";
+import { ChatPanes } from "@/components/chat/chat-panes";
+import { ReloadButton } from "@/components/ui/reload-button";
+import { ErrorState, LoadingState } from "@/components/ui/states";
+import { getChats } from "@/lib/mock-data/chats";
+
+async function ChatListLoader() {
+  const chats = await getChats().catch(() => null);
+  if (!chats) {
+    return (
+      <ErrorState
+        title="Daftar chat gagal dimuat"
+        description="Periksa koneksi internet, lalu muat ulang."
+        action={<ReloadButton />}
+      />
+    );
+  }
+  return <ChatList chats={chats} />;
+}
+
+export default function ChatLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <ChatPanes
+      list={
+        <Suspense fallback={<LoadingState label="Memuat daftar chat…" className="px-4" />}>
+          <ChatListLoader />
+        </Suspense>
+      }
+    >
+      {children}
+    </ChatPanes>
+  );
+}
