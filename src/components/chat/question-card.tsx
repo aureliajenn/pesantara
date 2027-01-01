@@ -5,6 +5,7 @@ import { closeChat } from "@/app/(sales)/chat/actions";
 import { CardHeading } from "@/components/chat/card-heading";
 import { CardStatus } from "@/components/chat/card-status";
 import { DraftActions } from "@/components/chat/draft-actions";
+import { ProcessToggle } from "@/components/chat/process-toggle";
 import { CheckIcon, ClockIcon } from "@/components/icons";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -70,9 +71,12 @@ export function WaitingCard({ customerId }: { customerId: string }) {
           <ClockIcon className="size-4.5 text-warning" />
           Menunggu balasan pelanggan
         </p>
-        <Button loading={pending} onClick={close}>
-          Tutup chat
-        </Button>
+        <div className="flex gap-1">
+          <ProcessToggle />
+          <Button loading={pending} onClick={close}>
+            Tutup chat
+          </Button>
+        </div>
       </div>
       {failed && (
         <Alert tone="danger" className="m-3 mt-0">

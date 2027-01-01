@@ -50,6 +50,8 @@ export type Conversation = {
   manualReason: string | null;
   orderOutcome: OrderOutcome | null;
   orderReply: OrderReply | null;
+  steps: ProcessStep[];
+  pastOrders: PastOrder[];
 };
 
 export type StockWarning =
@@ -143,4 +145,24 @@ export type AnswerCard = {
 export type OrderReply = {
   body: string;
   offers: { sku: string; itemName: string; text: string }[];
+};
+
+export type ProcessStep = {
+  id: string;
+  title: string;
+  detail: string;
+  actor: string;
+  // Null for decisions made by sales.
+  tool: string | null;
+  durationMs: number | null;
+  failed: boolean;
+  at: string;
+};
+
+export type PastOrder = {
+  orderNumber: string;
+  lines: { itemName: string; quantity: number }[];
+  total: number;
+  shippingStatus: ShippingStatus;
+  orderedAt: string;
 };
