@@ -21,7 +21,7 @@ export type Message = {
   sender: MessageSender;
   text: string;
   createdAt: string;
-  // Only set for messages from sales.
+  // Sales messages and messages shown to the customer have one.
   deliveryStatus: DeliveryStatus | null;
 };
 
@@ -48,7 +48,7 @@ export type Conversation = {
   answerCard: AnswerCard | null;
   // Why sales must handle the chat without a draft.
   manualReason: string | null;
-  orderOutcome: OrderOutcome | null;
+  outcomes: OrderOutcome[];
   orderReply: OrderReply | null;
   steps: ProcessStep[];
   pastOrders: PastOrder[];
@@ -144,6 +144,7 @@ export type AnswerCard = {
 
 export type OrderReply = {
   body: string;
+  orderTotal: number;
   offers: { sku: string; itemName: string; text: string }[];
 };
 
@@ -165,4 +166,35 @@ export type PastOrder = {
   total: number;
   shippingStatus: ShippingStatus;
   orderedAt: string;
+};
+
+export type Seller = {
+  id: string;
+  name: string;
+  goods: string;
+  city: string;
+  color: string;
+};
+
+export type SellerSummary = Seller & {
+  lastMessage: Message | null;
+  unreadCount: number;
+};
+
+export type AgentOrder = {
+  orderNumber: string;
+  shippingStatus: ShippingStatus;
+  lines: { itemName: string; quantity: number; amount: number }[];
+  discountAmount: number;
+  total: number;
+  orderedAt: string;
+};
+
+export type AgentConversation = {
+  seller: Seller;
+  shopName: string;
+  discountPercent: number;
+  unreadCount: number;
+  messages: Message[];
+  orders: AgentOrder[];
 };

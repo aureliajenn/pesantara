@@ -2,7 +2,7 @@ import type { ComponentType } from "react";
 import { CheckIcon, ClockIcon, DoubleCheckIcon, ErrorIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { formatClock } from "@/lib/format";
-import type { DeliveryStatus, Message } from "@/lib/types";
+import type { DeliveryStatus, Message, MessageSender } from "@/lib/types";
 
 const DELIVERY: Record<
   DeliveryStatus,
@@ -16,22 +16,28 @@ const DELIVERY: Record<
 
 type MessageBubbleProps = {
   message: Message;
-  customerName: string;
+  otherName: string;
+  viewer?: MessageSender;
   onRetry?: () => void;
 };
 
-export function MessageBubble({ message, customerName, onRetry }: MessageBubbleProps) {
-  const fromSales = message.sender === "SALES";
-  const delivery = message.deliveryStatus && DELIVERY[message.deliveryStatus];
+export function MessageBubble({
+  message,
+  otherName,
+  viewer = "SALES",
+  onRetry,
+}: MessageBubbleProps) {
+  const own = message.sender === viewer;
+  const delivery = own && message.deliveryStatus && DELIVERY[message.deliveryStatus];
 
   return (
-    <div className={`grid gap-1 ${fromSales ? "justify-items-end" : "justify-items-start"}`}>
+    <div className={`grid gap-1 ${own ? "justify-items-end" : "justify-items-start"}`}>
       <div
         className={`max-w-[min(88%,35rem)] rounded-2xl px-4 py-2 ${
-          fromSales ? "rounded-br-[5px] bg-primary/15" : "rounded-bl-[5px] bg-surface shadow-sm"
+          own ? "rounded-br-[5px] bg-primary/15" : "rounded-bl-[5px] bg-surface shadow-sm"
         }`}
       >
-        <span className="sr-only">{fromSales ? "Anda: " : `${customerName}: `}</span>
+        <span className="sr-only">{own ? "Anda: " : `${otherName}: `}</span>
         <p className="wrap-anywhere whitespace-pre-line">{message.text}</p>
         <p className="mt-1 flex items-center justify-end gap-2 text-caption text-foreground-soft">
           <time dateTime={message.createdAt}>{formatClock(message.createdAt)}</time>
@@ -43,7 +49,7 @@ export function MessageBubble({ message, customerName, onRetry }: MessageBubbleP
           )}
         </p>
       </div>
-      {message.deliveryStatus === "FAILED" && onRetry && (
+      {own && message.deliveryStatus === "FAILED" && onRetry && (
         <Button onClick={onRetry}>Kirim ulang</Button>
       )}
     </div>

@@ -42,7 +42,13 @@ function describeOutcome(outcome: OrderOutcomeData): { title: string; verb: stri
   }
 }
 
-export function OrderOutcome({ outcome }: { outcome: OrderOutcomeData }) {
+export function OrderOutcome({
+  outcome,
+  latest,
+}: {
+  outcome: OrderOutcomeData;
+  latest: boolean;
+}) {
   const approved = outcome.status === "APPROVED";
   const { title, verb, status } = describeOutcome(outcome);
   const LabelIcon = REQUEST_LABEL[outcome.label].Icon;
@@ -84,7 +90,7 @@ export function OrderOutcome({ outcome }: { outcome: OrderOutcomeData }) {
         <time dateTime={outcome.closedAt}>{formatClock(outcome.closedAt)}</time>.
         {outcome.status === "REJECTED" && ` Alasan: ${outcome.reason}`}
         </p>
-        <ProcessToggle />
+        {latest && <ProcessToggle />}
       </div>
     </article>
   );
