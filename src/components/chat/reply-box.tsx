@@ -13,8 +13,9 @@ type ReplyBoxProps = {
   text: string;
   onTextChange: (text: string) => void;
   onSend: () => void;
-  // Set while sales edits the reply drafted for an approved order.
+  // Set while sales edits a drafted reply or question.
   draft?: {
+    title: string;
     offers: OrderReply["offers"];
     orderTotal: number | null;
     onRemoveOffer: (sku: string) => void;
@@ -49,7 +50,7 @@ export function ReplyBox({ text, onTextChange, onSend, draft }: ReplyBoxProps) {
       {draft && (
         <>
           <div className="flex items-center justify-between gap-3">
-            <p className="font-semibold">Ubah balasan untuk pelanggan</p>
+            <p className="font-semibold">{draft.title}</p>
             <Button variant="ghost" onClick={draft.onCancel}>
               Batal
             </Button>
