@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useState, useTransition } from "react";
 import {
   approvePromotion,
@@ -14,6 +13,7 @@ import { PromotionForm } from "@/components/promotions/promotion-form";
 import { PromotionStatusText } from "@/components/promotions/promotion-status";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { ButtonLink } from "@/components/ui/button-link";
 import { Modal } from "@/components/ui/modal";
 import { TextField } from "@/components/ui/text-field";
 import { formatDayAndMonth, formatRupiah } from "@/lib/format";
@@ -149,12 +149,7 @@ export function PromotionDetails({
     </>
   ) : (
     <>
-      <Link
-        href={`/chat/${promotion.customerId}`}
-        className="inline-flex min-h-11 items-center justify-center rounded-full px-4 font-medium ring-1 ring-border-strong ring-inset hover:bg-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary lg:min-h-9"
-      >
-        Buka chat
-      </Link>
+      <ButtonLink href={`/chat/${promotion.customerId}`}>Buka chat</ButtonLink>
       {status === "REJECTED_BY_SALES" && (
         <Button loading={pending} onClick={() => run(() => reopenPromotion(id))}>
           Kembalikan ke usulan
