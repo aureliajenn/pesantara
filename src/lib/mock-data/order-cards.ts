@@ -1,4 +1,5 @@
 import { formatDate, formatRupiah } from "@/lib/format";
+import { termFrom } from "@/lib/mock-data/learned-terms";
 import { getItem, getItemOptions, getSkus, isItem } from "@/lib/mock-data/stock";
 import type {
   OrderCard,
@@ -197,8 +198,8 @@ function suggestTerm(original: Draft, lines: DraftLine[]): Draft["termToRemember
     const term =
       known && before.customerWords.includes(known)
         ? known
-        : before.customerWords.toLowerCase().replace(/\b(king|queen|\d+)\b/g, "").trim();
-    return { term, productName: getItem(line.sku).productName };
+        : (before.learnedTerm ?? termFrom(before.customerWords));
+    if (term) return { term, productName: getItem(line.sku).productName };
   }
   return original.termToRemember;
 }
@@ -328,7 +329,8 @@ export function redraftWithNote(customerId: string, note: string) {
   const lines = draft.lines.map((line): DraftLine => {
     if (line !== target) return line;
     const requested = amount >= 1 ? amount : (line.quantity ?? line.requested);
-    return { id: line.id, sku, requested, customerWords: line.customerWords };
+    const learnedTerm = sku === line.sku ? line.learnedTerm : undefined;
+    return { id: line.id, sku, requested, customerWords: line.customerWords, learnedTerm };
   });
   setOrderDraft(customerId, { ...draft, lines });
 }
