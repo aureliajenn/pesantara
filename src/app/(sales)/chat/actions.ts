@@ -47,6 +47,7 @@ const rejectSchema = z.object({
 const orderReplySchema = z.object({
   customerId: id,
   messageId: id,
+  body: z.string().trim().min(1).max(4000),
   offerSkus: z.array(id).max(2),
 });
 
@@ -75,8 +76,8 @@ export async function reject(input: z.input<typeof rejectSchema>) {
 }
 
 export async function sendApprovedReply(input: z.input<typeof orderReplySchema>) {
-  const { customerId, messageId, offerSkus } = orderReplySchema.parse(input);
-  await sendOrderReply(customerId, messageId, offerSkus);
+  const { customerId, messageId, body, offerSkus } = orderReplySchema.parse(input);
+  await sendOrderReply(customerId, messageId, body, offerSkus);
   revalidatePath("/", "layout");
 }
 

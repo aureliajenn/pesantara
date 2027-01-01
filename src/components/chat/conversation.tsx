@@ -14,14 +14,15 @@ import type {
   DeliveryStatus,
   Message,
   OrderOutcome as OrderOutcomeData,
+  OrderReply,
 } from "@/lib/types";
 
 type TimelineItem =
   | { type: "message"; id: string; at: string; message: Message }
   | { type: "outcome"; id: string; at: string; outcome: OrderOutcomeData };
 
-// offerSkus is only set for the reply drafted after an order is approved.
-type Outgoing = Message & { offerSkus?: string[] };
+// orderReply is only set for the reply drafted after an order is approved.
+type Outgoing = Message & { orderReply?: { body: string; offerSkus: string[] } };
 
 // Space kept above a tall card so the latest messages stay visible.
 const CARD_TOP_GAP = 150;
@@ -47,6 +48,8 @@ export function Conversation({ conversation }: { conversation: ConversationData 
   const scrollRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const [outbox, setOutbox] = useState<Outgoing[]>([]);
+  const [text, setText] = useState("");
+  const [editedReply, setEditedReply] = useState<OrderReply | null>(null);
 
   const savedIds = new Set(conversation.messages.map((message) => message.id));
   const unsaved = outbox.filter((message) => !savedIds.has(message.id));
@@ -63,8 +66,9 @@ export function Conversation({ conversation }: { conversation: ConversationData 
     timeline.sort((a, b) => a.at.localeCompare(b.at));
   }
   timeline.push(...unsaved.map(messageItem));
-  const orderReply = unsaved.some((message) => message.offerSkus) ? null : conversation.orderReply;
-  const openCard = orderCard ? "order" : orderReply ? "reply" : null;
+  const orderReply = unsaved.some((message) => message.orderReply) ? null : conversation.orderReply;
+  const draftReply = orderReply && editedReply;
+  const openCard = orderCard ? "order" : draftReply ? "draft" : orderReply ? "reply" : null;
   const previousCard = useRef(openCard);
   const failedCount = messages.filter((message) => message.deliveryStatus === "FAILED").length;
 
@@ -85,6 +89,7 @@ export function Conversation({ conversation }: { conversation: ConversationData 
   useEffect(() => {
     if (previousCard.current === openCard) return;
     previousCard.current = openCard;
+    if (openCard === "draft") return;
     const nextButton = cardRef.current?.querySelector<HTMLElement>("[data-autofocus]");
     (nextButton ?? scrollRef.current)?.focus({ preventScroll: true });
   }, [openCard]);
@@ -100,12 +105,8 @@ export function Conversation({ conversation }: { conversation: ConversationData 
   async function deliver(message: Outgoing) {
     setDelivery(message.id, "PENDING");
     try {
-      if (message.offerSkus) {
-        await sendApprovedReply({
-          customerId,
-          messageId: message.id,
-          offerSkus: message.offerSkus,
-        });
+      if (message.orderReply) {
+        await sendApprovedReply({ customerId, messageId: message.id, ...message.orderReply });
       } else {
         await sendReply({ customerId, messageId: message.id, text: message.text });
       }
@@ -115,17 +116,25 @@ export function Conversation({ conversation }: { conversation: ConversationData 
     }
   }
 
-  function send(text: string, offerSkus?: string[]) {
+  function send(text: string, orderReply?: Outgoing["orderReply"]) {
     const message: Outgoing = {
       id: `reply-${Date.now()}-${Math.random().toString(36).slice(2)}`,
       sender: "SALES",
       text,
       createdAt: new Date().toISOString(),
       deliveryStatus: "PENDING",
-      offerSkus,
+      orderReply,
     };
     setOutbox((current) => [...current, message]);
     void deliver(message);
+  }
+
+  function sendOrderReply({ body, offers }: OrderReply) {
+    send([body, ...offers.map((offer) => offer.text)].join("\n\n"), {
+      body,
+      offerSkus: offers.map((offer) => offer.sku),
+    });
+    setEditedReply(null);
   }
 
   return (
@@ -170,9 +179,14 @@ export function Conversation({ conversation }: { conversation: ConversationData 
                 />
               </div>
             )}
-            {!orderCard && orderReply && (
+            {openCard === "reply" && orderReply && (
               <div ref={cardRef}>
-                <OrderReplyCard reply={orderReply} customerId={customerId} onSend={send} />
+                <OrderReplyCard
+                  reply={orderReply}
+                  customerId={customerId}
+                  onSend={(offers) => sendOrderReply({ ...orderReply, offers })}
+                  onEdit={(offers) => setEditedReply({ ...orderReply, offers })}
+                />
               </div>
             )}
           </div>
@@ -184,7 +198,32 @@ export function Conversation({ conversation }: { conversation: ConversationData 
           />
         )}
       </div>
-      <ReplyBox onSend={(text) => send(text)} />
+      {draftReply ? (
+        <ReplyBox
+          text={draftReply.body}
+          onTextChange={(body) => setEditedReply({ ...draftReply, body })}
+          onSend={() => sendOrderReply({ ...draftReply, body: draftReply.body.trim() })}
+          draft={{
+            offers: draftReply.offers,
+            orderTotal: orderOutcome?.total ?? null,
+            onRemoveOffer: (sku) =>
+              setEditedReply({
+                ...draftReply,
+                offers: draftReply.offers.filter((offer) => offer.sku !== sku),
+              }),
+            onCancel: () => setEditedReply(null),
+          }}
+        />
+      ) : (
+        <ReplyBox
+          text={text}
+          onTextChange={setText}
+          onSend={() => {
+            send(text.trim());
+            setText("");
+          }}
+        />
+      )}
     </>
   );
 }

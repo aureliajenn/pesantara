@@ -375,13 +375,15 @@ export async function rejectOrder(customerId: string, reason: string): Promise<v
 export async function sendOrderReply(
   customerId: string,
   messageId: string,
+  body: string,
   offerSkus: string[],
 ): Promise<void> {
   const chat = findChat(customerId);
   if (!chat) throw new Error("Chat not found");
-  if (!chat.orderReply) return;
+  if (chat.messages.some((message) => message.id === messageId)) return;
+  if (!chat.orderReply) throw new Error("Reply already handled");
   const offers = chat.orderReply.offers.filter((offer) => offerSkus.includes(offer.sku));
-  const text = [chat.orderReply.body, ...offers.map((offer) => offer.text)].join("\n\n");
+  const text = [body, ...offers.map((offer) => offer.text)].join("\n\n");
   await addSalesReply(customerId, messageId, text);
   chat.orderReply = null;
 }
