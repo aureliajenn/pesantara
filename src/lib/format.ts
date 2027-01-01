@@ -13,6 +13,25 @@ const shortDate = new Intl.DateTimeFormat("id-ID", {
   month: "short",
 });
 
+const fullDate = new Intl.DateTimeFormat("id-ID", {
+  timeZone: TIME_ZONE,
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+});
+
+export function formatClock(iso: string) {
+  return clock.format(new Date(iso));
+}
+
+export function formatChatDay(iso: string, now = new Date()) {
+  const date = new Date(iso);
+  const day = dayKey.format(date);
+  if (day === dayKey.format(now)) return "Hari ini";
+  if (day === dayKey.format(now.getTime() - DAY_MS)) return "Kemarin";
+  return fullDate.format(date);
+}
+
 export function formatChatTime(iso: string, now = new Date()) {
   const date = new Date(iso);
   const day = dayKey.format(date);
