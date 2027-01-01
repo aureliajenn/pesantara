@@ -1,6 +1,6 @@
 import { formatDate, formatRupiah } from "@/lib/format";
+import { getItem, getItemOptions, getSkus, isItem } from "@/lib/mock-data/stock";
 import type {
-  ItemOption,
   OrderCard,
   OrderCardLine,
   OrderEdit,
@@ -41,21 +41,6 @@ type Draft = {
 
 const OFFER_VALID_MS = 7 * 24 * 60 * 60 * 1000;
 export const MAX_OFFER_PERCENT = 15;
-
-type CatalogItem = { name: string; price: number; onHand: number; locked: number; days: number };
-
-const CATALOG: Record<string, CatalogItem> = {
-  "SPR-MLB-180": { name: "Sprei Melati Biru King", price: 200_000, onHand: 40, locked: 15, days: 45 },
-  "SPR-MLB-160": { name: "Sprei Melati Biru Queen", price: 180_000, onHand: 40, locked: 10, days: 60 },
-  "SPR-MWB-180": { name: "Sprei Mawar Biru King", price: 205_000, onHand: 22, locked: 4, days: 72 },
-  "SPR-MWB-160": { name: "Sprei Mawar Biru Queen", price: 185_000, onHand: 18, locked: 6, days: 38 },
-  "SPR-LTB-180": { name: "Sprei Laut Biru King", price: 200_000, onHand: 16, locked: 0, days: 205 },
-  "SPR-LTB-160": { name: "Sprei Laut Biru Queen", price: 180_000, onHand: 24, locked: 0, days: 240 },
-  "BDC-SNJ-180": { name: "Bedcover Senja King", price: 350_000, onHand: 35, locked: 5, days: 95 },
-  "BDC-SNJ-160": { name: "Bedcover Senja Queen", price: 320_000, onHand: 8, locked: 8, days: 110 },
-  "BDC-LTB-160": { name: "Bedcover Laut Biru Queen", price: 310_000, onHand: 14, locked: 0, days: 285 },
-  "SRB-AWN-50": { name: "Sarung Bantal Awan 50x70", price: 35_000, onHand: 60, locked: 0, days: 195 },
-};
 
 const DRAFTS: Record<string, Draft> = {
   mawar: {
@@ -98,8 +83,6 @@ const DRAFTS: Record<string, Draft> = {
 
 const store = globalThis as typeof globalThis & {
   mockAgentDrafts?: Record<string, Draft | null>;
-  mockLockedStock?: Record<string, number>;
-  mockShippedStock?: Record<string, number>;
   mockEditedDrafts?: Record<string, Draft>;
 };
 
@@ -112,36 +95,17 @@ function getDraft(customerId: string): Draft | undefined {
   return store.mockEditedDrafts?.[customerId] ?? agentDraft(customerId);
 }
 
-function freeStock(sku: string) {
-  const { onHand, locked } = CATALOG[sku];
-  const shipped = store.mockShippedStock?.[sku] ?? 0;
-  return onHand - shipped - locked - (store.mockLockedStock?.[sku] ?? 0);
-}
-
-// Shipping takes the amount out of the locked stock and out of the warehouse.
-export function shipStock(lines: { sku: string; quantity: number }[], direction: 1 | -1) {
-  const shipped = (store.mockShippedStock ??= {});
-  const moved = lines.map(({ sku, quantity }) => ({ sku, quantity: quantity * direction }));
-  for (const { sku, quantity } of moved) shipped[sku] = (shipped[sku] ?? 0) + quantity;
-  lockStock(moved.map(({ sku, quantity }) => ({ sku, quantity: -quantity })));
-}
-
-export function lockStock(lines: { sku: string; quantity: number }[]) {
-  const locked = (store.mockLockedStock ??= {});
-  for (const { sku, quantity } of lines) locked[sku] = (locked[sku] ?? 0) + quantity;
-}
-
 function percentOf(amount: number, percent: number) {
   return Math.round((amount * percent) / 100);
 }
 
 function draftQuantity(line: DraftLine) {
-  return Math.max(0, Math.min(line.quantity ?? line.requested, freeStock(line.sku)));
+  return Math.max(0, Math.min(line.quantity ?? line.requested, getItem(line.sku).freeStock));
 }
 
 function stockWarnings(line: DraftLine, waitingShops: WaitingShop[]): StockWarning[] {
   const { sku, requested } = line;
-  const available = freeStock(sku);
+  const available = getItem(sku).freeStock;
   if (available < 1) return [{ type: "OUT_OF_STOCK", requested }];
 
   const quantity = draftQuantity(line);
@@ -170,7 +134,7 @@ function buildFromDraft(draft: Draft, shop: Shop, waitingShops: WaitingShop[]): 
     ({ sku }) => shop.acceptsPromotions && !isActive(sku),
   );
   const lines = draft.lines.map((line): OrderCardLine => {
-    const { name, price } = CATALOG[line.sku];
+    const { name, price } = getItem(line.sku);
     const percent = shop.activeOffers.find(({ sku }) => sku === line.sku)?.discountPercent;
     const quantity = draftQuantity(line);
     const amount = quantity * price;
@@ -182,7 +146,7 @@ function buildFromDraft(draft: Draft, shop: Shop, waitingShops: WaitingShop[]): 
       unitPrice: price,
       amount,
       offerDiscount: percent ? { percent, amount: percentOf(amount, percent) } : null,
-      freeStock: freeStock(line.sku),
+      freeStock: getItem(line.sku).freeStock,
       customerWords: line.customerWords ?? null,
       learnedTerm: line.learnedTerm ?? null,
       warnings: stockWarnings(line, waitingShops),
@@ -209,13 +173,13 @@ function buildFromDraft(draft: Draft, shop: Shop, waitingShops: WaitingShop[]): 
     total,
     offers: offers.map(({ sku, percent, reason }) => ({
       sku,
-      itemName: CATALOG[sku].name,
+      itemName: getItem(sku).name,
       discountPercent: percent,
       reason,
-      daysInWarehouse: CATALOG[sku].days,
+      daysInWarehouse: getItem(sku).daysInWarehouse,
       validUntil: new Date(Date.now() + OFFER_VALID_MS).toISOString(),
-      unitPrice: CATALOG[sku].price,
-      offerPrice: CATALOG[sku].price - percentOf(CATALOG[sku].price, percent),
+      unitPrice: getItem(sku).price,
+      offerPrice: getItem(sku).price - percentOf(getItem(sku).price, percent),
     })),
     termToRemember: draft.termToRemember ?? null,
     itemOptions: getItemOptions(),
@@ -224,21 +188,17 @@ function buildFromDraft(draft: Draft, shop: Shop, waitingShops: WaitingShop[]): 
   };
 }
 
-function productName(sku: string) {
-  return CATALOG[sku].name.replace(/ (King|Queen|\d+x\d+)$/, "");
-}
-
 // A product replaced by sales becomes a term to remember (F05 rule 1).
 function suggestTerm(original: Draft, lines: DraftLine[]): Draft["termToRemember"] {
   for (const line of lines) {
     const before = original.lines.find((other) => other.id === line.id);
-    if (!before?.customerWords || productName(before.sku) === productName(line.sku)) continue;
+    if (!before?.customerWords || getItem(before.sku).productName === getItem(line.sku).productName) continue;
     const known = original.termToRemember?.term;
     const term =
       known && before.customerWords.includes(known)
         ? known
         : before.customerWords.toLowerCase().replace(/\b(king|queen|\d+)\b/g, "").trim();
-    return { term, productName: productName(line.sku) };
+    return { term, productName: getItem(line.sku).productName };
   }
   return original.termToRemember;
 }
@@ -251,7 +211,7 @@ function applyEdit(customerId: string, edit: OrderEdit): Draft | null {
     skus.length > 0 &&
     new Set(skus).size === skus.length &&
     edit.lines.every(
-      ({ sku, quantity }) => sku in CATALOG && quantity >= 1 && quantity <= freeStock(sku),
+      ({ sku, quantity }) => isItem(sku) && quantity >= 1 && quantity <= getItem(sku).freeStock,
     ) &&
     edit.offers.every(({ percent }) => percent <= MAX_OFFER_PERCENT);
   if (!valid) return null;
@@ -324,7 +284,7 @@ function withoutNegation(note: string) {
 
 function matchingWords(note: string, sku: string) {
   const words: string[] = withoutNegation(note).match(/[a-z]+/g) ?? [];
-  return CATALOG[sku].name
+  return getItem(sku).name
     .toLowerCase()
     .split(" ")
     .filter((word) => words.includes(word)).length;
@@ -332,36 +292,13 @@ function matchingWords(note: string, sku: string) {
 
 // The item that fits the note best, preferring items close to the current one.
 export function findItem(note: string, currentSku?: string, taken: string[] = []) {
-  const current = currentSku ? CATALOG[currentSku].name.split(" ") : [];
+  const current = currentSku ? getItem(currentSku).name.split(" ") : [];
   const rank = (sku: string) =>
     matchingWords(note, sku) * 10 +
-    CATALOG[sku].name.split(" ").filter((word) => current.includes(word)).length;
-  return Object.keys(CATALOG)
+    getItem(sku).name.split(" ").filter((word) => current.includes(word)).length;
+  return getSkus()
     .filter((sku) => !taken.includes(sku) && matchingWords(note, sku) > 0)
     .sort((a, b) => rank(b) - rank(a))[0];
-}
-
-export function getItem(sku: string) {
-  const { name, price, onHand, days } = CATALOG[sku];
-  return {
-    name,
-    price,
-    freeStock: freeStock(sku),
-    onHand: onHand - (store.mockShippedStock?.[sku] ?? 0),
-    daysInWarehouse: days,
-  };
-}
-
-export function isItem(sku: string) {
-  return sku in CATALOG;
-}
-
-export function getItemOptions(): ItemOption[] {
-  return Object.entries(CATALOG).map(([sku, { name }]) => ({
-    sku,
-    itemName: name,
-    freeStock: freeStock(sku),
-  }));
 }
 
 export function getOrderLines(customerId: string) {

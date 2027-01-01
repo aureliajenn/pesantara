@@ -1,5 +1,6 @@
 import { formatRupiah } from "@/lib/format";
-import { findItem, getItem } from "@/lib/mock-data/order-cards";
+import { findItem } from "@/lib/mock-data/order-cards";
+import { getItem } from "@/lib/mock-data/stock";
 import type { AnswerCard } from "@/lib/types";
 
 type Topic =

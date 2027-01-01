@@ -1,5 +1,5 @@
 import { salesStep, timedSteps } from "@/lib/mock-data/agent-steps";
-import { getItem } from "@/lib/mock-data/order-cards";
+import { getItem } from "@/lib/mock-data/stock";
 import { promotionMessage } from "@/lib/promotion-message";
 import type {
   Message,
@@ -170,14 +170,16 @@ export function validUntil({ sentAt }: StoredPromotion) {
 }
 
 export function priceItem({ sku, discountPercent }: PromotionDraftItem): PromotionItem {
-  const { name, price, ...stock } = getItem(sku);
+  const { name, price, onHand, freeStock, daysInWarehouse } = getItem(sku);
   return {
     sku,
     discountPercent,
     itemName: name,
     unitPrice: price,
     offerPrice: price - Math.round((price * discountPercent) / 100),
-    ...stock,
+    onHand,
+    freeStock,
+    daysInWarehouse,
   };
 }
 

@@ -1,4 +1,5 @@
-import { findItem, getItem, hasOrderDraft, setOrderDraft } from "@/lib/mock-data/order-cards";
+import { findItem, hasOrderDraft, setOrderDraft } from "@/lib/mock-data/order-cards";
+import { getItem } from "@/lib/mock-data/stock";
 import type { QuestionCard } from "@/lib/types";
 
 const QUESTIONS: Record<string, QuestionCard> = {

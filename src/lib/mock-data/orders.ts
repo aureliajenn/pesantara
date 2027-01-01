@@ -1,4 +1,12 @@
-import { getItem, getItemOptions, lockStock, shipStock } from "@/lib/mock-data/order-cards";
+import {
+  getFirstPrice,
+  getItem,
+  getItemOptions,
+  lockStock,
+  shipOrder,
+  undoShipment,
+  unlockStock,
+} from "@/lib/mock-data/stock";
 import type {
   Channel,
   Order,
@@ -82,8 +90,8 @@ export function seedOrders(shops: OrderShop[], salesName: string) {
   store.mockOrders ??= shops.flatMap((shop) =>
     (ORDERS[shop.id] ?? []).map(([daysAgo, orderNumber, ...items]): Order => {
       const lines = items.map(([sku, quantity, offerPercent = 0]) => {
-        const { name, price } = getItem(sku);
-        return priceLine({ sku, itemName: name, quantity, unitPrice: price, offerPercent });
+        const unitPrice = getFirstPrice(sku);
+        return priceLine({ sku, itemName: getItem(sku).name, quantity, unitPrice, offerPercent });
       });
       const orderedAt = Date.now() - daysAgo * DAY_MS;
       const shipped = orderNumber.startsWith("SO-");
@@ -163,8 +171,8 @@ const NEXT_STATUSES: Record<ShippingStatus, ShippingStatus[]> = {
 export function moveOrder(order: Order, status: ShippingStatus) {
   if (!NEXT_STATUSES[order.shippingStatus].includes(status)) return false;
   const now = new Date().toISOString();
-  if (status === "SHIPPED") shipStock(order.lines, 1);
-  if (status === "PREPARING") shipStock(order.lines, -1);
+  if (status === "SHIPPED") shipOrder(order.orderNumber, order.lines);
+  if (status === "PREPARING") undoShipment(order.orderNumber, order.lines);
   order.shippedAt = status === "PREPARING" ? null : (order.shippedAt ?? now);
   if (status === "RECEIVED") order.receivedAt = now;
   order.shippingStatus = status;
@@ -173,7 +181,7 @@ export function moveOrder(order: Order, status: ShippingStatus) {
 
 export function cancel(order: Order, reason: string) {
   if (order.shippingStatus !== "PREPARING") return false;
-  lockStock(order.lines.map(({ sku, quantity }) => ({ sku, quantity: -quantity })));
+  unlockStock(order.lines);
   order.shippingStatus = "CANCELLED";
   order.cancelReason = reason;
   return true;
@@ -215,7 +223,7 @@ export function previewChange(
 export function change(order: Order, changes: OrderChangeLine[], expectedTotal: number) {
   const changed = previewChange(order, changes)?.order;
   if (changed?.total !== expectedTotal) return false;
-  lockStock(order.lines.map(({ sku, quantity }) => ({ sku, quantity: -quantity })));
+  unlockStock(order.lines);
   lockStock(changed.lines);
   Object.assign(order, changed);
   return true;

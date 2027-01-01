@@ -1,11 +1,7 @@
 import { salesStep, toolStep } from "@/lib/mock-data/agent-steps";
 import { addPromotionMessage, listShops } from "@/lib/mock-data/chats";
-import {
-  MAX_OFFER_PERCENT,
-  getItem,
-  getItemOptions,
-  isItem,
-} from "@/lib/mock-data/order-cards";
+import { MAX_OFFER_PERCENT } from "@/lib/mock-data/order-cards";
+import { getItem, getItemOptions, isItem } from "@/lib/mock-data/stock";
 import { listShopOrders } from "@/lib/mock-data/orders";
 import {
   PROMOTION_VALID_MS,
@@ -31,7 +27,6 @@ import type {
 
 const SALES_NAME = "Rani";
 const DAY_MS = 24 * 60 * 60 * 1000;
-const OLD_STOCK_DAYS = 180;
 const VERY_OLD_STOCK_DAYS = 270;
 const REPEAT_AFTER_MS = 30 * DAY_MS;
 const SEARCH_MS = 5000;
@@ -120,7 +115,7 @@ function matchItem(customerId: string, sku: string) {
 
 function findProposals() {
   const oldItems = getItemOptions()
-    .filter(({ sku, freeStock }) => freeStock > 0 && getItem(sku).daysInWarehouse > OLD_STOCK_DAYS)
+    .filter(({ sku }) => getItem(sku).oldFreeStock > 0)
     .map(({ sku }) => sku);
   return listShops()
     .filter((shop) => !shop.hasOpenRequest && acceptsPromotions(shop.id))
