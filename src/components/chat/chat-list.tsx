@@ -1,6 +1,6 @@
 "use client";
 
-import { useSelectedLayoutSegment } from "next/navigation";
+import { useSearchParams, useSelectedLayoutSegment } from "next/navigation";
 import { useState } from "react";
 import { ChatListItem } from "@/components/chat/chat-list-item";
 import { REQUEST_LABEL, REQUEST_STATUS } from "@/components/chat/request-labels";
@@ -24,10 +24,14 @@ const STATUS_OPTIONS = [
 
 export function ChatList({ chats }: { chats: ChatSummary[] }) {
   const activeId = useSelectedLayoutSegment();
+  const params = useSearchParams();
   const [search, setSearch] = useState("");
   const [view, setView] = useState<"all" | "unread">("all");
   const [label, setLabel] = useState("");
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useState(() => {
+    const linked = params.get("status") ?? "";
+    return linked in REQUEST_STATUS ? linked : "";
+  });
 
   const query = search.trim().toLowerCase();
   const unreadShops = chats.filter((chat) => chat.unreadCount > 0).length;
