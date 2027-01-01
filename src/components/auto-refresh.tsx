@@ -7,10 +7,10 @@ const REFRESH_MS = 3000;
 
 // A failed router.refresh() reloads the whole page and loses typed text,
 // so the server is checked first.
-async function isServerReachable() {
+export async function isServerReachable() {
   try {
-    await fetch("/icon.svg", { method: "HEAD", cache: "no-store" });
-    return true;
+    const response = await fetch("/icon.svg", { method: "HEAD", cache: "no-store" });
+    return response.ok;
   } catch {
     return false;
   }
