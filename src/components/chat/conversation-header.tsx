@@ -1,7 +1,10 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { ChevronLeftIcon } from "@/components/icons";
 
-export function ConversationHeader({ title, detail }: { title?: string; detail?: string }) {
+type ConversationHeaderProps = { title?: string; detail?: string; action?: ReactNode };
+
+export function ConversationHeader({ title, detail, action }: ConversationHeaderProps) {
   return (
     <header className="flex min-h-14 shrink-0 items-center gap-1 border-b border-border px-2 lg:px-6">
       <Link
@@ -11,10 +14,11 @@ export function ConversationHeader({ title, detail }: { title?: string; detail?:
       >
         <ChevronLeftIcon className="size-5" />
       </Link>
-      <div className="min-w-0">
+      <div className="min-w-0 flex-1">
         {title && <h2 className="truncate text-heading font-bold">{title}</h2>}
         {detail && <p className="text-small text-muted">{detail}</p>}
       </div>
+      {action}
     </header>
   );
 }

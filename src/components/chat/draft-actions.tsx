@@ -59,7 +59,7 @@ export function DraftActions({
   }
 
   return (
-    <div className="sticky bottom-0 grid gap-3 border-t border-border-strong bg-surface p-3 lg:px-5">
+    <div className="@container sticky bottom-0 grid gap-3 border-t border-border-strong bg-surface p-3 lg:px-5">
       {problem && (
         <Alert tone="danger">
           {problem === "CHANGED"
@@ -95,7 +95,7 @@ export function DraftActions({
           {primary && (
             <Button
               variant="primary"
-              className="grow basis-full xl:basis-auto"
+              className="grow basis-full @2xl:basis-auto"
               loading={pending}
               data-autofocus
               disabled={primary.disabled}
@@ -106,7 +106,7 @@ export function DraftActions({
           )}
           {secondary && (
             <Button
-              className="flex-auto xl:flex-none"
+              className="flex-auto @2xl:flex-none"
               disabled={pending}
               onClick={() => run(secondary.onClick)}
             >
@@ -116,7 +116,7 @@ export function DraftActions({
           {edit && (
             <Button
               ref={editButtonRef}
-              className="flex-auto xl:flex-none"
+              className="flex-auto @2xl:flex-none"
               disabled={pending}
               onClick={edit.onClick}
             >
@@ -125,7 +125,7 @@ export function DraftActions({
           )}
           {notePlaceholder && (
             <Button
-              className="flex-auto xl:flex-none"
+              className="flex-auto @2xl:flex-none"
               autoFocus={cancelled === "redo"}
               disabled={pending}
               onClick={() => openForm("redo")}
@@ -135,7 +135,7 @@ export function DraftActions({
           )}
           <Button
             variant="danger"
-            className="flex-auto xl:flex-none"
+            className="flex-auto @2xl:flex-none"
             autoFocus={cancelled === "reject"}
             disabled={pending}
             onClick={() => openForm("reject")}

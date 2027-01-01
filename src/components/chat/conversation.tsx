@@ -34,7 +34,7 @@ type Outgoing = Message & {
 
 // Space kept above a tall card so the latest messages stay visible.
 const CARD_TOP_GAP = 150;
-const PROCESSING_CHECK_MS = 3000;
+const PROCESSING_CHECK_MS = 2000;
 
 function messageItem(message: Message): TimelineItem {
   return { type: "message", id: message.id, at: message.createdAt, message };

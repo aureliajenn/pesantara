@@ -1,18 +1,14 @@
 import type { ComponentType } from "react";
+import { ProcessToggle } from "@/components/chat/process-toggle";
 import { REQUEST_LABEL } from "@/components/chat/request-labels";
-import { AnsweredIcon, BoxIcon, CheckIcon, CloseIcon, TruckIcon } from "@/components/icons";
+import { SHIPPING_STATUS } from "@/components/chat/shipping-status";
+import { AnsweredIcon, CheckIcon, CloseIcon } from "@/components/icons";
 import { formatClock, formatRupiah } from "@/lib/format";
 import { describeLines } from "@/lib/order-lines";
-import type { OrderOutcome as OrderOutcomeData, ShippingStatus } from "@/lib/types";
+import type { OrderOutcome as OrderOutcomeData } from "@/lib/types";
 
 type Status = { text: string; Icon: ComponentType<{ className?: string }>; color: string };
 
-const SHIPPING: Record<ShippingStatus, Status> = {
-  PREPARING: { text: "Disiapkan", Icon: BoxIcon, color: "text-warning" },
-  SHIPPED: { text: "Dikirim", Icon: TruckIcon, color: "text-link" },
-  RECEIVED: { text: "Diterima", Icon: CheckIcon, color: "text-success" },
-  CANCELLED: { text: "Dibatalkan", Icon: CloseIcon, color: "text-foreground-soft" },
-};
 const REJECTED: Status = { text: "Ditolak", Icon: CloseIcon, color: "text-foreground-soft" };
 const ANSWERED: Status = { text: "Dijawab", Icon: AnsweredIcon, color: "text-success" };
 const NO_REPLY: Status = {
@@ -27,7 +23,7 @@ function describeOutcome(outcome: OrderOutcomeData): { title: string; verb: stri
       return {
         title: `Pesanan ${outcome.orderNumber}`,
         verb: "Disetujui",
-        status: SHIPPING[outcome.shippingStatus],
+        status: SHIPPING_STATUS[outcome.shippingStatus],
       };
     case "REJECTED":
       return {
@@ -82,11 +78,14 @@ export function OrderOutcome({ outcome }: { outcome: OrderOutcomeData }) {
           </p>
         </div>
       </div>
-      <p className="px-3 py-1.5 text-small wrap-anywhere text-foreground-soft">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 pl-3">
+        <p className="py-1.5 text-small wrap-anywhere text-foreground-soft">
         {verb} oleh {outcome.closedBy},{" "}
         <time dateTime={outcome.closedAt}>{formatClock(outcome.closedAt)}</time>.
         {outcome.status === "REJECTED" && ` Alasan: ${outcome.reason}`}
-      </p>
+        </p>
+        <ProcessToggle />
+      </div>
     </article>
   );
 }

@@ -1,3 +1,9 @@
+import {
+  salesStep,
+  timedSteps,
+  toolStep,
+  type ToolCall,
+} from "@/lib/mock-data/agent-steps";
 import { buildAnswerCard, redoAnswerWithNote } from "@/lib/mock-data/answer-cards";
 import {
   buildOrderCard,
@@ -7,6 +13,7 @@ import {
   redraftWithNote,
   saveOrderDraft,
 } from "@/lib/mock-data/order-cards";
+import { getPastOrders } from "@/lib/mock-data/order-history";
 import { getQuestionCard, redoQuestionWithNote } from "@/lib/mock-data/question-cards";
 import { formatRupiah } from "@/lib/format";
 import { describeLines } from "@/lib/order-lines";
@@ -19,6 +26,8 @@ import type {
   OrderEdit,
   OrderOutcome,
   OrderReply,
+  PastOrder,
+  ProcessStep,
   RequestLabel,
   RequestStatus,
   StaleDraft,
@@ -46,11 +55,17 @@ type StoredChat = Omit<MockChat, "messages"> & {
   // When the imitated agent finishes its work.
   draftReadyAt: number | null;
   manualReason: string;
+  steps: ProcessStep[];
 };
 
 const DAY = 24 * 60;
 const SALES_NAME = "Rani";
-const AGENT_WORK_MS = 4000;
+const LABEL_NAMES: Record<RequestLabel, string> = {
+  ORDER: "Pesanan",
+  QUESTION: "Pertanyaan",
+  MANUAL: "Perlu ditangani langsung",
+};
+const AGENT_WORK_MS = 6000;
 const COMPLAINT_REASON =
   "Pelanggan mengeluhkan barang cacat dan meminta retur. Keputusan retur harus dari sales.";
 
@@ -246,10 +261,107 @@ function pastOutcomes(now: number): Record<string, OrderOutcome> {
   };
 }
 
+const READ_PLAN = "Baca chat, tentukan jenisnya, lalu siapkan draf yang sesuai.";
+
+function agentCalls(chat: StoredChat): ToolCall[] {
+  if (chat.label === "MANUAL") {
+    return [
+      ["plan", 800, READ_PLAN],
+      ["mark_manual", 100, "Chat ini perlu ditangani langsung. AI tidak membuat draf."],
+    ];
+  }
+  if (chat.label === "QUESTION") {
+    const card = buildAnswerCard(chat);
+    const found = card.facts.map(({ label, value }) => `${label}: ${value}`).join(". ");
+    return [
+      ["plan", 800, READ_PLAN],
+      ...(card.replyNeeded
+        ? [["get_facts", 100, found ? `${found}.` : "Data tidak ditemukan."] satisfies ToolCall]
+        : []),
+      ...(card.answer
+        ? [["draft_reply", 1300, "Draf tersimpan dan belum dikirim."] satisfies ToolCall]
+        : []),
+    ];
+  }
+  const question = getQuestionCard(chat.id);
+  const order = question ? null : buildOrderCard(chat, []);
+  if (!order) {
+    return [
+      ["plan", 800, READ_PLAN],
+      ["read_order", 2800, question?.unclear.join(" ") ?? "Barang belum jelas."],
+      ["propose_question", 1200, "Draf tersimpan dan belum dikirim."],
+    ];
+  }
+  const offers = order.offers.map((offer) => `${offer.itemName}, ${offer.discountPercent}%`);
+  return [
+    ["plan", 900, READ_PLAN],
+    ["read_order", 3100, `${order.lines.length} barang terbaca dari chat.`],
+    [
+      "check_stock_and_price",
+      100,
+      `Total ${formatRupiah(order.total)} setelah potongan ${chat.discount}%.`,
+    ],
+    [
+      "find_offers",
+      2400,
+      offers.length ? `Tawaran yang cocok: ${offers.join("; ")}.` : "Tidak ada tawaran yang cocok.",
+    ],
+    ["propose_order", 1600, "Draf tersimpan. Stok belum berubah."],
+  ];
+}
+
+// Chats whose draft is no longer open.
+const SEEDED_CALLS: Record<string, ToolCall[]> = {
+  kemuning: [
+    ["plan", 900, READ_PLAN],
+    ["read_order", 2900, "“Sprei polos abu” tidak ada di katalog."],
+  ],
+  cendana: [
+    ["plan", 900, READ_PLAN],
+    ["read_order", 3000, "1 barang terbaca dari chat."],
+    ["check_stock_and_price", 100, "Total Rp2.095.200 setelah potongan 3%."],
+    ["propose_order", 1600, "Draf tersimpan. Stok belum berubah."],
+  ],
+  dahlia: [
+    ["plan", 800, READ_PLAN],
+    ["read_order", 2800, "Ukuran belum disebut."],
+    ["propose_question", 1200, "Draf tersimpan dan belum dikirim."],
+  ],
+};
+
+function seedSteps(chat: StoredChat): ProcessStep[] {
+  if (chat.status === "PROCESSING") return [];
+  const lastCustomerMessage = chat.messages.findLast((message) => message.sender === "CUSTOMER");
+  const startedAt = Date.parse(lastCustomerMessage?.createdAt ?? chat.messages[0].createdAt);
+  if (chat.status === "FAILED") {
+    return timedSteps(
+      [
+        ["plan", 900, READ_PLAN],
+        ["read_order", 60_000, "Dihentikan karena melewati batas 60 detik.", true],
+      ],
+      startedAt,
+      61_000,
+    );
+  }
+  const steps = timedSteps(SEEDED_CALLS[chat.id] ?? agentCalls(chat), startedAt, 8000);
+  if (chat.orderOutcome) {
+    const { status, closedAt } = chat.orderOutcome;
+    const closings = {
+      APPROVED: "Disetujui sales",
+      REJECTED: "Ditolak sales",
+      ANSWERED: "Dijawab sales",
+      NO_REPLY: "Ditutup sales",
+    };
+    const closing = closings[status];
+    steps.push({ ...salesStep(closing, `Oleh ${SALES_NAME}.`, SALES_NAME), at: closedAt });
+  }
+  return steps;
+}
+
 function seed(): StoredChat[] {
   const now = Date.now();
   const outcomes = pastOutcomes(now);
-  return CHATS.map((chat) => ({
+  const chats = CHATS.map((chat): StoredChat => ({
     ...chat,
     messages: chat.messages.map(([sender, minutesAgo, text], index) => ({
       id: `${chat.id}-${index}`,
@@ -263,7 +375,10 @@ function seed(): StoredChat[] {
     staleDrafts: [],
     draftReadyAt: null,
     manualReason: COMPLAINT_REASON,
+    steps: [],
   }));
+  for (const chat of chats) chat.steps = seedSteps(chat);
+  return chats;
 }
 
 // Kept in server memory and shared by everyone until the server restarts.
@@ -308,6 +423,22 @@ function questionCardFor(chat: StoredChat) {
 
 function answerCardFor(chat: StoredChat) {
   return isWaiting(chat, "QUESTION") ? buildAnswerCard(chat) : null;
+}
+
+function pastOrdersFor(chat: StoredChat): PastOrder[] {
+  const past = getPastOrders(chat);
+  const outcome = chat.orderOutcome;
+  if (outcome?.status !== "APPROVED") return past;
+  const { orderNumber, lines, total, shippingStatus, closedAt } = outcome;
+  return [{ orderNumber, lines, total, shippingStatus, orderedAt: closedAt }, ...past];
+}
+
+function logSales(chat: StoredChat, title: string, detail: string) {
+  chat.steps.push(salesStep(title, detail, SALES_NAME));
+}
+
+function logTool(chat: StoredChat, ...call: ToolCall) {
+  chat.steps.push(toolStep(call, Date.now()));
 }
 
 function closeWith(chat: StoredChat, status: "ANSWERED" | "NO_REPLY") {
@@ -356,6 +487,8 @@ export async function getConversation(customerId: string): Promise<Conversation 
     manualReason: isWaiting(chat, "MANUAL") ? chat.manualReason : null,
     orderOutcome: chat.orderOutcome,
     orderReply: chat.orderReply,
+    steps: chat.steps.filter((step) => Date.parse(step.at) <= Date.now()),
+    pastOrders: pastOrdersFor(chat),
   };
 }
 
@@ -383,6 +516,8 @@ export async function addSalesReply(
     createdAt: new Date().toISOString(),
     deliveryStatus: "SENT",
   });
+  logSales(chat, "Dikirim sales", text.split("\n")[0]);
+  logTool(chat, "send_chat_reply", 300, "Balasan terkirim.");
 }
 
 export async function previewOrderEdit(
@@ -396,7 +531,16 @@ export async function previewOrderEdit(
 
 export async function saveOrderEdit(customerId: string, edit: OrderEdit): Promise<boolean> {
   const chat = findChat(customerId);
-  return chat?.status === "WAITING_APPROVAL" && saveOrderDraft(customerId, edit);
+  if (chat?.status !== "WAITING_APPROVAL" || !saveOrderDraft(customerId, edit)) return false;
+  const card = orderCardFor(chat);
+  if (card) {
+    logSales(
+      chat,
+      "Pesanan diubah sales",
+      `${describeLines(card.lines)}, ${formatRupiah(card.total)}`,
+    );
+  }
+  return true;
 }
 
 export async function approveOrder(
@@ -425,6 +569,9 @@ export async function approveOrder(
     closedAt: new Date().toISOString(),
   };
   chat.orderReply = buildOrderReply(card, chat);
+  logSales(chat, "Disetujui sales", "Pesanan dibuat sesuai kartu yang disetujui.");
+  logTool(chat, "lock_stock", 100, "Stok untuk pesanan ini sudah disisihkan.");
+  logTool(chat, "create_sales_order", 100, `${chat.orderOutcome.orderNumber} dibuat.`);
   if (rememberTerm && card.termToRemember) {
     (store.mockLearnedTerms ??= []).push({ customerId, ...card.termToRemember });
   }
@@ -435,6 +582,7 @@ export async function rejectDraft(customerId: string, reason: string): Promise<v
   const chat = findChat(customerId);
   if (chat?.status !== "WAITING_APPROVAL") return;
   const card = orderCardFor(chat);
+  logSales(chat, "Ditolak sales", `Alasan: ${reason}`);
   chat.status = "REJECTED";
   chat.staleDrafts = [];
   chat.orderOutcome = {
@@ -482,7 +630,9 @@ export async function closeWithoutReply(customerId: string): Promise<void> {
   const chat = findChat(customerId);
   if (!chat) return;
   const replyNeeded = answerCardFor(chat)?.replyNeeded ?? true;
-  if (chat.status === "WAITING_CUSTOMER" || !replyNeeded) closeWith(chat, "NO_REPLY");
+  if (chat.status !== "WAITING_CUSTOMER" && replyNeeded) return;
+  logSales(chat, "Ditutup sales", "Tidak ada pesan yang dikirim.");
+  closeWith(chat, "NO_REPLY");
 }
 
 export async function setChatLabel(customerId: string, label: RequestLabel): Promise<void> {
@@ -491,6 +641,7 @@ export async function setChatLabel(customerId: string, label: RequestLabel): Pro
   chat.label = label;
   chat.staleDrafts = [];
   chat.manualReason = `Dipindahkan oleh ${SALES_NAME}.`;
+  logSales(chat, "Jenis chat diubah", `Menjadi ${LABEL_NAMES[label]}.`);
   if (label !== "MANUAL") startAgent(chat);
 }
 
@@ -518,6 +669,7 @@ export async function skipOrderReply(customerId: string): Promise<void> {
 function startAgent(chat: StoredChat) {
   chat.status = "PROCESSING";
   chat.draftReadyAt = Date.now() + AGENT_WORK_MS;
+  chat.steps.push(...timedSteps(agentCalls(chat), Date.now(), AGENT_WORK_MS));
 }
 
 export async function redoDraftWithNote(customerId: string, note: string): Promise<void> {
@@ -535,6 +687,7 @@ export async function redoDraftWithNote(customerId: string, note: string): Promi
       : (question?.question ?? answer?.answer ?? "Data tidak ditemukan"),
     reason: `Diminta ulang oleh ${SALES_NAME}. Catatan: “${note}”`,
   });
+  logSales(chat, "Sales meminta agent mengulang", `Catatan: “${note}”`);
   if (order) redraftWithNote(customerId, note);
   else if (question) redoQuestionWithNote(customerId, note);
   else redoAnswerWithNote(customerId, note);
@@ -543,5 +696,7 @@ export async function redoDraftWithNote(customerId: string, note: string): Promi
 
 export async function retryFailedChat(customerId: string): Promise<void> {
   const chat = findChat(customerId);
-  if (chat?.status === "FAILED") startAgent(chat);
+  if (chat?.status !== "FAILED") return;
+  logSales(chat, "Sales memproses ulang", "Chat dibaca lagi dari awal.");
+  startAgent(chat);
 }
