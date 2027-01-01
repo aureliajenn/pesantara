@@ -3,6 +3,7 @@ import {
   buildOrderReply,
   lockStock,
   previewOrderCard,
+  redraftWithNote,
   saveOrderDraft,
 } from "@/lib/mock-data/order-cards";
 import type {
@@ -16,6 +17,7 @@ import type {
   OrderReply,
   RequestLabel,
   RequestStatus,
+  StaleDraft,
 } from "@/lib/types";
 
 // [sender, minutes ago, text]
@@ -36,10 +38,14 @@ type StoredChat = Omit<MockChat, "messages"> & {
   messages: Message[];
   orderOutcome: OrderOutcome | null;
   orderReply: OrderReply | null;
+  staleDrafts: StaleDraft[];
+  // When the imitated agent finishes its work.
+  draftReadyAt: number | null;
 };
 
 const DAY = 24 * 60;
 const SALES_NAME = "Rani";
+const AGENT_WORK_MS = 4000;
 
 const CHATS: MockChat[] = [
   {
@@ -229,6 +235,8 @@ function seed(): StoredChat[] {
     })),
     orderOutcome: outcomes[chat.id] ?? null,
     orderReply: null,
+    staleDrafts: [],
+    draftReadyAt: null,
   }));
 }
 
@@ -240,7 +248,13 @@ const store = globalThis as typeof globalThis & {
 };
 
 function getStore() {
-  return (store.mockChats ??= seed());
+  const chats = (store.mockChats ??= seed());
+  for (const chat of chats) {
+    if (chat.draftReadyAt === null || chat.draftReadyAt > Date.now()) continue;
+    chat.draftReadyAt = null;
+    chat.status = "WAITING_APPROVAL";
+  }
+  return chats;
 }
 
 function findChat(customerId: string) {
@@ -280,7 +294,9 @@ export async function getConversation(customerId: string): Promise<Conversation 
     customerName: chat.name,
     discountPercent: chat.discount,
     unreadCount: chat.unread,
+    status: chat.status,
     messages: [...chat.messages],
+    staleDrafts: [...chat.staleDrafts],
     orderCard: orderCardFor(chat),
     orderOutcome: chat.orderOutcome,
     orderReply: chat.orderReply,
@@ -341,6 +357,7 @@ export async function approveOrder(
   lockStock(card.lines);
   store.mockOrderCount = (store.mockOrderCount ?? 7) + 1;
   chat.status = "COMPLETED";
+  chat.staleDrafts = [];
   chat.orderOutcome = {
     status: "APPROVED",
     orderNumber: `SO-${String(store.mockOrderCount).padStart(4, "0")}`,
@@ -362,6 +379,7 @@ export async function rejectOrder(customerId: string, reason: string): Promise<v
   const card = chat && orderCardFor(chat);
   if (!card) return;
   chat.status = "REJECTED";
+  chat.staleDrafts = [];
   chat.orderOutcome = {
     status: "REJECTED",
     reason,
@@ -391,4 +409,28 @@ export async function sendOrderReply(
 export async function skipOrderReply(customerId: string): Promise<void> {
   const chat = findChat(customerId);
   if (chat) chat.orderReply = null;
+}
+
+function startAgent(chat: StoredChat) {
+  chat.status = "PROCESSING";
+  chat.draftReadyAt = Date.now() + AGENT_WORK_MS;
+}
+
+export async function redoOrderDraft(customerId: string, note: string): Promise<void> {
+  const chat = findChat(customerId);
+  const card = chat && orderCardFor(chat);
+  if (!card) return;
+  chat.staleDrafts.push({
+    id: `${customerId}-stale-${chat.staleDrafts.length}`,
+    lines: card.lines.map(({ itemName, quantity }) => ({ itemName, quantity })),
+    total: card.total,
+    reason: `Diminta ulang oleh ${SALES_NAME}. Catatan: “${note}”`,
+  });
+  redraftWithNote(customerId, note);
+  startAgent(chat);
+}
+
+export async function retryFailedChat(customerId: string): Promise<void> {
+  const chat = findChat(customerId);
+  if (chat?.status === "FAILED") startAgent(chat);
 }

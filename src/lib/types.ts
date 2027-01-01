@@ -40,7 +40,9 @@ export type Conversation = {
   customerName: string;
   discountPercent: number;
   unreadCount: number;
+  status: RequestStatus;
   messages: Message[];
+  staleDrafts: StaleDraft[];
   orderCard: OrderCard | null;
   orderOutcome: OrderOutcome | null;
   orderReply: OrderReply | null;
@@ -110,6 +112,13 @@ export type OrderOutcome = {
   | { status: "APPROVED"; orderNumber: string; shippingStatus: ShippingStatus }
   | { status: "REJECTED"; reason: string }
 );
+
+export type StaleDraft = {
+  id: string;
+  lines: { itemName: string; quantity: number }[];
+  total: number;
+  reason: string;
+};
 
 export type OrderReply = {
   body: string;
