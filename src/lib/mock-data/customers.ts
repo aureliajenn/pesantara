@@ -73,6 +73,12 @@ function isNameTaken(name: string) {
   return known || isShopNameTaken(name);
 }
 
+export function isShopWithoutAccount(name: string) {
+  return listShops().some(
+    (shop) => shop.name.toLowerCase() === name.toLowerCase() && !getShopPhone(shop.id),
+  );
+}
+
 // A shop without an account. Null when the name is taken.
 export function addShop(name: string) {
   return isNameTaken(name) ? null : addChat({ id: `shop-${randomUUID()}`, name });

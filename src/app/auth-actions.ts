@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { registerShop, signInSalesUser, signInShop } from "@/lib/mock-data/accounts";
+import { isShopWithoutAccount } from "@/lib/mock-data/customers";
 import { isMobilePhone, normalizePhone } from "@/lib/phone";
 import { closeSession, startSession, type SessionRole } from "@/lib/session";
 
@@ -44,6 +45,9 @@ export async function registerAsAgent(input: z.input<typeof shopSchema>): Promis
   if (parsed.data.password.length < 8) return { error: "Kata sandi minimal 8 karakter." };
 
   const name = parsed.data.name.replace(/\s+/g, " ");
+  if (isShopWithoutAccount(name)) {
+    return { error: "Toko ini sudah terdaftar di sales. Minta sales membuatkan akunnya." };
+  }
   const result = await registerShop(name, phone, parsed.data.password);
   if ("taken" in result) {
     const taken = result.taken === "phone" ? "Nomor HP" : "Nama toko";
