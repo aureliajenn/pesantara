@@ -1,5 +1,14 @@
-import { getItem, lockStock, shipStock } from "@/lib/mock-data/order-cards";
-import type { Channel, Order, OrderCard, ShippingStatus, ShopOrderSummary } from "@/lib/types";
+import { getItem, getItemOptions, lockStock, shipStock } from "@/lib/mock-data/order-cards";
+import type {
+  Channel,
+  Order,
+  OrderCard,
+  OrderChangeLine,
+  OrderChangePreview,
+  OrderLine,
+  ShippingStatus,
+  ShopOrderSummary,
+} from "@/lib/types";
 
 // [days ago, order number, [sku, quantity, offer discount in percent]...]
 type MockOrder = [number, string, ...[sku: string, quantity: number, offerPercent?: number][]];
@@ -57,23 +66,25 @@ export type OrderShop = { id: string; name: string; discount: number; channel?: 
 
 const store = globalThis as typeof globalThis & { mockOrders?: Order[] };
 
+function priceLine(line: Omit<OrderLine, "offerDiscount" | "amount">): OrderLine {
+  const fullAmount = line.quantity * line.unitPrice;
+  const offerDiscount = Math.round((fullAmount * line.offerPercent) / 100);
+  return { ...line, offerDiscount, amount: fullAmount - offerDiscount };
+}
+
+function addUp(lines: OrderLine[], discountPercent: number) {
+  const subtotal = lines.reduce((sum, line) => sum + line.amount, 0);
+  const discountAmount = Math.round((subtotal * discountPercent) / 100);
+  return { subtotal, discountAmount, total: subtotal - discountAmount };
+}
+
 export function seedOrders(shops: OrderShop[], salesName: string) {
   store.mockOrders ??= shops.flatMap((shop) =>
     (ORDERS[shop.id] ?? []).map(([daysAgo, orderNumber, ...items]): Order => {
       const lines = items.map(([sku, quantity, offerPercent = 0]) => {
         const { name, price } = getItem(sku);
-        const offerDiscount = Math.round((quantity * price * offerPercent) / 100);
-        return {
-          sku,
-          itemName: name,
-          quantity,
-          unitPrice: price,
-          offerDiscount,
-          amount: quantity * price - offerDiscount,
-        };
+        return priceLine({ sku, itemName: name, quantity, unitPrice: price, offerPercent });
       });
-      const subtotal = lines.reduce((sum, line) => sum + line.amount, 0);
-      const discountAmount = Math.round((subtotal * shop.discount) / 100);
       const orderedAt = Date.now() - daysAgo * DAY_MS;
       const shipped = orderNumber.startsWith("SO-");
       return {
@@ -82,10 +93,8 @@ export function seedOrders(shops: OrderShop[], salesName: string) {
         customerName: shop.name,
         channel: "WEB",
         lines,
-        subtotal,
+        ...addUp(lines, shop.discount),
         discountPercent: shop.discount,
-        discountAmount,
-        total: subtotal - discountAmount,
         note: null,
         shippingStatus: shipped ? "SHIPPED" : "RECEIVED",
         shippedAt: new Date(orderedAt + DAY_MS / 8).toISOString(),
@@ -123,6 +132,7 @@ export function createOrder(card: OrderCard, shop: OrderShop, salesName: string)
       itemName,
       quantity,
       unitPrice,
+      offerPercent: offerDiscount?.percent ?? 0,
       offerDiscount: offerDiscount?.amount ?? 0,
       amount: amount - (offerDiscount?.amount ?? 0),
     })),
@@ -166,6 +176,48 @@ export function cancel(order: Order, reason: string) {
   lockStock(order.lines.map(({ sku, quantity }) => ({ sku, quantity: -quantity })));
   order.shippingStatus = "CANCELLED";
   order.cancelReason = reason;
+  return true;
+}
+
+export function previewChange(
+  order: Order,
+  changes: OrderChangeLine[],
+): OrderChangePreview | null {
+  if (order.shippingStatus !== "PREPARING") return null;
+  const findLine = (sku: string) => order.lines.find((line) => line.sku === sku);
+  const itemOptions = getItemOptions().map((option) => ({
+    ...option,
+    freeStock: option.freeStock + (findLine(option.sku)?.quantity ?? 0),
+  }));
+  const possible =
+    changes.length > 0 &&
+    new Set(changes.map(({ sku }) => sku)).size === changes.length &&
+    changes.every(({ sku, quantity }) =>
+      itemOptions.some((option) => option.sku === sku && quantity <= option.freeStock),
+    );
+  if (!possible) return { itemOptions, order: null };
+
+  const lines = changes.map(({ sku, quantity }) => {
+    // Items that were already approved keep their old price and offer discount.
+    const before = findLine(sku);
+    const { name, price } = getItem(sku);
+    return priceLine({
+      sku,
+      itemName: name,
+      quantity,
+      unitPrice: before?.unitPrice ?? price,
+      offerPercent: before?.offerPercent ?? 0,
+    });
+  });
+  return { itemOptions, order: { ...order, lines, ...addUp(lines, order.discountPercent) } };
+}
+
+export function change(order: Order, changes: OrderChangeLine[], expectedTotal: number) {
+  const changed = previewChange(order, changes)?.order;
+  if (changed?.total !== expectedTotal) return false;
+  lockStock(order.lines.map(({ sku, quantity }) => ({ sku, quantity: -quantity })));
+  lockStock(changed.lines);
+  Object.assign(order, changed);
   return true;
 }
 

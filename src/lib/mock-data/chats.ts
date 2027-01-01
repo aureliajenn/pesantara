@@ -14,11 +14,13 @@ import {
 } from "@/lib/mock-data/order-cards";
 import {
   cancel,
+  change,
   createOrder,
   findOrder,
   listOrders,
   listShopOrders,
   moveOrder,
+  previewChange,
   seedOrders,
   summarizeShops,
 } from "@/lib/mock-data/orders";
@@ -26,7 +28,7 @@ import { readFollowUp, readNewRequest } from "@/lib/mock-data/read-chat";
 import { getQuestionCard, redoQuestionWithNote } from "@/lib/mock-data/question-cards";
 import { formatRupiah } from "@/lib/format";
 import { describeLines } from "@/lib/order-lines";
-import { cancelledOrderMessage } from "@/lib/order-messages";
+import { cancelledOrderMessage, changedOrderMessage } from "@/lib/order-messages";
 import { SHIPPING_LABEL } from "@/lib/order-status";
 import type {
   AgentOrder,
@@ -36,6 +38,8 @@ import type {
   Message,
   Order,
   OrderCard,
+  OrderChangeLine,
+  OrderChangePreview,
   OrderEdit,
   OrderOutcome,
   OrderReply,
@@ -865,5 +869,38 @@ export async function cancelOrder(
   if (notifyCustomer) {
     await addSalesReply(chat.id, `cancel-${orderNumber}`, cancelledOrderMessage(orderNumber));
   }
+  return true;
+}
+
+// Null when the order can no longer be changed.
+export async function previewOrderChange(
+  orderNumber: string,
+  lines: OrderChangeLine[],
+): Promise<OrderChangePreview | null> {
+  getStore();
+  const order = findOrder(orderNumber);
+  return order ? previewChange(order, lines) : null;
+}
+
+export async function changeOrder(
+  orderNumber: string,
+  lines: OrderChangeLine[],
+  expectedTotal: number,
+  notifyCustomer: boolean,
+): Promise<boolean> {
+  getStore();
+  const order = findOrder(orderNumber);
+  if (!order || !change(order, lines, expectedTotal)) return false;
+  const chat = findChat(order.customerId);
+  if (!chat) return true;
+  logSales(chat, "Pesanan diubah", `${orderNumber}: ${describeLines(order.lines)}.`);
+  logTool(chat, "lock_stock", 100, "Stok disesuaikan dengan jumlah baru.");
+  const message = changedOrderMessage(order);
+  if (chat.orderReply?.orderNumber === orderNumber) {
+    chat.orderReply = notifyCustomer
+      ? null
+      : { ...chat.orderReply, body: message, orderTotal: order.total };
+  }
+  if (notifyCustomer) await addSalesReply(chat.id, crypto.randomUUID(), message);
   return true;
 }

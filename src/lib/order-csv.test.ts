@@ -8,8 +8,8 @@ const order: Order = {
   customerName: "=Toko; \"Mawar\"",
   channel: "WEB",
   lines: [
-    { sku: "A", itemName: "Sprei", quantity: 2, unitPrice: 1000, offerDiscount: 0, amount: 2000 },
-    { sku: "B", itemName: "Bedcover", quantity: 1, unitPrice: 500, offerDiscount: 50, amount: 450 },
+    { sku: "A", itemName: "Sprei", quantity: 2, unitPrice: 1000, offerPercent: 0, offerDiscount: 0, amount: 2000 },
+    { sku: "B", itemName: "Bedcover", quantity: 1, unitPrice: 500, offerPercent: 10, offerDiscount: 50, amount: 450 },
   ],
   subtotal: 2450,
   discountPercent: 6,
