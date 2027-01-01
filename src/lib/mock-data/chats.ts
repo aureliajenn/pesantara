@@ -527,6 +527,7 @@ function closeWith(chat: StoredChat, status: "ANSWERED" | "NO_REPLY") {
 
 export async function getChats(): Promise<ChatSummary[]> {
   return getStore()
+    .filter((chat) => chat.messages.length > 0)
     .map((chat) => ({
       customerId: chat.id,
       customerName: chat.name,
@@ -791,7 +792,7 @@ const OPEN_STATUSES: RequestStatus[] = [
 ];
 
 // A shop appears in the sales list after its first message.
-function addChat(shop: { id: string; name: string }): StoredChat {
+export function addChat(shop: { id: string; name: string }): StoredChat {
   const chat: StoredChat = {
     ...shop,
     discount: NEW_SHOP_DISCOUNT,
@@ -1006,9 +1007,10 @@ export async function changeOrder(
 }
 
 export function listShops() {
-  return getStore().map(({ id, name, status, messages }) => ({
+  return getStore().map(({ id, name, discount, status, messages }) => ({
     id,
     name,
+    discount,
     hasOpenRequest: OPEN_STATUSES.includes(status),
     messages,
   }));

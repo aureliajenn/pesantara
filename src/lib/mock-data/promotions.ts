@@ -4,6 +4,7 @@ import { promotionMessage } from "@/lib/promotion-message";
 import type {
   Message,
   ProcessStep,
+  PromotionConsent,
   PromotionDraftItem,
   PromotionItem,
   PromotionStatus,
@@ -112,7 +113,8 @@ const SEEDED: SeededPromotion[] = [
 const store = globalThis as typeof globalThis & {
   mockPromotions?: StoredPromotion[];
   mockPromotionCount?: number;
-  mockPromotionOptOuts?: Set<string>;
+  // Shops without an entry accept promotions.
+  mockPromotionConsent?: Record<string, PromotionConsent>;
 };
 
 export function promotionMessageId(promotionId: string) {
@@ -229,7 +231,21 @@ export function logPromotion(promotion: StoredPromotion, title: string, detail: 
 }
 
 export function acceptsPromotions(customerId: string) {
-  return !store.mockPromotionOptOuts?.has(customerId);
+  return getPromotionConsent(customerId)?.accepts ?? true;
+}
+
+export function getPromotionConsent(customerId: string): PromotionConsent | null {
+  return store.mockPromotionConsent?.[customerId] ?? null;
+}
+
+export function setPromotionConsent(customerId: string, accepts: boolean, source: string) {
+  const consent = { accepts, source, recordedAt: new Date().toISOString() };
+  (store.mockPromotionConsent ??= {})[customerId] = consent;
+  if (accepts) return;
+  for (const promotion of usablePromotions(customerId)) {
+    promotion.status = "DECLINED";
+    promotion.note = "Toko berhenti menerima promosi.";
+  }
 }
 
 function usablePromotions(customerId: string) {
@@ -270,10 +286,10 @@ export function withdrawAnswer(customerId: string, text: string, shopName: strin
 }
 
 export function stopPromotions(customerId: string, text: string, shopName: string) {
-  (store.mockPromotionOptOuts ??= new Set()).add(customerId);
   for (const promotion of usablePromotions(customerId)) {
     recordAnswer(promotion, "DECLINED", text, shopName);
   }
+  setPromotionConsent(customerId, false, "Diminta toko lewat chat");
 }
 
 // One order can use the discounts of a promotion once.

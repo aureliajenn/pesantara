@@ -350,3 +350,28 @@ export type StockChangeResult =
   | "SKU_TAKEN"
   | "NAME_TAKEN"
   | "BELOW_LOCKED";
+
+export type PromotionConsent = { accepts: boolean; source: string; recordedAt: string };
+
+export type CustomerSummary = {
+  id: string;
+  name: string;
+  orderCount: number;
+  lastOrderedAt: string | null;
+};
+
+export type CustomerTrait = { label: string; value: string; detail: string };
+
+export type Customer = {
+  id: string;
+  name: string;
+  discountPercent: number;
+  // Null when the shop has no account for the agent website.
+  phone: string | null;
+  acceptsPromotions: boolean;
+  // Null while the shop never changed it.
+  consent: PromotionConsent | null;
+  orders: Order[];
+  traits: CustomerTrait[];
+  offers: (PromotionItem & { validUntil: string })[];
+};

@@ -61,6 +61,12 @@ export function formatChatDay(iso: string, now = new Date()) {
   return fullDate.format(date);
 }
 
+// "hari ini" and "kemarin" are lowercase inside a sentence, month names are not.
+export function formatDayInSentence(iso: string, now = new Date()) {
+  const day = formatChatDay(iso, now);
+  return /^\d/.test(day) ? day : day.toLowerCase();
+}
+
 export function formatChatTime(iso: string, now = new Date()) {
   const date = new Date(iso);
   const day = dayKey.format(date);
