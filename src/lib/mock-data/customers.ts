@@ -68,13 +68,22 @@ export async function changeConsent(customerId: string, accepts: boolean): Promi
   setPromotionConsent(customerId, accepts, "Dicatat sales");
 }
 
+function isNameTaken(name: string) {
+  const known = listShops().some((shop) => shop.name.toLowerCase() === name.toLowerCase());
+  return known || isShopNameTaken(name);
+}
+
+// A shop without an account. Null when the name is taken.
+export function addShop(name: string) {
+  return isNameTaken(name) ? null : addChat({ id: `shop-${randomUUID()}`, name });
+}
+
 export async function addCustomer(
   name: string,
   phone: string,
   password: string,
 ): Promise<{ id: string } | { taken: "name" | "phone" }> {
-  const known = listShops().some((shop) => shop.name.toLowerCase() === name.toLowerCase());
-  if (known || isShopNameTaken(name)) return { taken: "name" };
+  if (isNameTaken(name)) return { taken: "name" };
   const shop = { id: `shop-${randomUUID()}`, name };
   if (!createShopAccount(shop, phone, password)) return { taken: "phone" };
   addChat(shop);

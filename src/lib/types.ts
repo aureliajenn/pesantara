@@ -365,6 +365,13 @@ export type LearnedTerm = {
   savedAt: string;
 };
 
+export type ShopConsent = {
+  customerId: string;
+  customerName: string;
+  accepts: boolean;
+  consent: PromotionConsent | null;
+};
+
 export type CustomerSummary = {
   id: string;
   name: string;

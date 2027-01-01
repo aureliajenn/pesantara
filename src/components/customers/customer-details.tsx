@@ -98,7 +98,7 @@ export function CustomerDetails({ customer }: { customer: Customer }) {
           <Card title="Izin promosi">
             <PromotionConsentSwitch
               customerId={id}
-              customerName={name}
+              label={`${name} boleh dikirimi promosi`}
               accepts={customer.acceptsPromotions}
               consent={customer.consent}
             />

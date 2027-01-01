@@ -9,14 +9,14 @@ import type { PromotionConsent } from "@/lib/types";
 
 type PromotionConsentSwitchProps = {
   customerId: string;
-  customerName: string;
+  label: string;
   accepts: boolean;
   consent: PromotionConsent | null;
 };
 
 export function PromotionConsentSwitch({
   customerId,
-  customerName,
+  label,
   accepts,
   consent,
 }: PromotionConsentSwitchProps) {
@@ -39,7 +39,7 @@ export function PromotionConsentSwitch({
   return (
     <div className="grid gap-3">
       <Switch
-        label={`${customerName} boleh dikirimi promosi`}
+        label={label}
         hint={
           consent
             ? `${consent.source}, ${formatDate(consent.recordedAt)}`
