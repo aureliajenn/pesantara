@@ -52,7 +52,7 @@ export function OrderTable({ orders, showShop, onOpen }: OrderTableProps) {
       actions: true,
       cell: (order) => (
         <Button
-          className="w-full md:w-auto"
+          className="w-full xl:w-auto"
           aria-label={`Lihat rincian ${order.orderNumber}`}
           onClick={() => onOpen(order.orderNumber)}
         >

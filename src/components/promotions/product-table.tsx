@@ -49,7 +49,7 @@ export function ProductTable({ products, promotions, onOpen }: ProductTableProps
           actions: true,
           cell: ({ sku, itemName }) => (
             <Button
-              className="w-full md:w-auto"
+              className="w-full xl:w-auto"
               aria-label={`Lihat toko untuk ${itemName}`}
               onClick={() => onOpen(sku)}
             >

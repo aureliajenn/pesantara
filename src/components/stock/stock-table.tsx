@@ -64,7 +64,7 @@ export function StockTable({ items, onChange }: StockTableProps) {
           actions: true,
           cell: (item) => (
             <Button
-              className="w-full md:w-auto"
+              className="w-full xl:w-auto"
               leadingIcon={<EditIcon />}
               aria-label={`Ubah produk ${item.name}`}
               onClick={() => onChange(item)}

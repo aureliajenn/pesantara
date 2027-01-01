@@ -43,7 +43,7 @@ export function ShopTable({ shops, onOpen }: ShopTableProps) {
           actions: true,
           cell: (shop) => (
             <Button
-              className="w-full md:w-auto"
+              className="w-full xl:w-auto"
               aria-label={`Lihat pesanan ${shop.customerName}`}
               onClick={() => onOpen(shop.customerId)}
             >

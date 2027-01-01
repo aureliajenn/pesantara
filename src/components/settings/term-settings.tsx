@@ -104,7 +104,7 @@ export function TermSettings({ terms, choices }: { terms: LearnedTerm[]; choices
               align: "end",
               actions: true,
               cell: (term) => (
-                <div className="flex gap-2 md:justify-end">
+                <div className="flex gap-2 xl:justify-end">
                   <Button
                     className="grow md:grow-0"
                     leadingIcon={<EditIcon />}

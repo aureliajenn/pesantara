@@ -67,7 +67,7 @@ export function PromotionTable({ promotions, onOpen }: PromotionTableProps) {
           actions: true,
           cell: ({ id, status, customerName, items }) => (
             <Button
-              className="w-full md:w-auto"
+              className="w-full xl:w-auto"
               aria-label={`${status === "PROPOSED" ? "Cek usulan" : "Lihat rincian"} ${items[0].itemName} untuk ${customerName}`}
               onClick={() => onOpen(id)}
             >
