@@ -54,7 +54,8 @@ export function Modal({
         if (open && event.target === event.currentTarget && !event.currentTarget.open) onClose();
       }}
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        // A double click can land outside when the dialog shrinks after the first click.
+        if (event.target === event.currentTarget && event.detail === 1) onClose();
       }}
       className={`mx-0 mt-auto mb-0 max-h-[calc(100dvh-2rem)] w-full max-w-none overflow-hidden rounded-t-3xl bg-surface text-foreground shadow-popup backdrop:bg-foreground/35 md:m-auto md:w-[calc(100%-3rem)] md:rounded-3xl ${SIZES[size]}`}
     >
