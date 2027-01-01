@@ -40,6 +40,12 @@ export const LogOutIcon = createIcon("M14 4H5v16h9M10 12h10M16 8l4 4-4 4");
 export const CloseIcon = createIcon("M6 6l12 12M18 6L6 18");
 export const PlusIcon = createIcon("M12 5v14M5 12h14");
 export const SearchIcon = createIcon("M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l4.5 4.5");
+export const EyeIcon = createIcon(
+  "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
+);
+export const EyeOffIcon = createIcon(
+  "M4 4l16 16M10 5.2A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-2.8 3.6M6.3 6.6A16.5 16.5 0 0 0 2 12s3.5 7 10 7a10 10 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2",
+);
 export const EditIcon = createIcon(
   "M4 20l1-4.5L16.5 4a2 2 0 0 1 3 0l.5.5a2 2 0 0 1 0 3L8.5 19 4 20zM14.5 6l3.5 3.5",
 );
