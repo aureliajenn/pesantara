@@ -4,9 +4,14 @@ import { useEffect, useRef, useState, useTransition, type FormEvent } from "reac
 import { previewEdit, saveEdit } from "@/app/(sales)/chat/actions";
 import { AmountRow } from "@/components/chat/amount-row";
 import { PlusIcon, TrashIcon } from "@/components/icons";
+import {
+  OrderLineFields,
+  quantityError,
+  toNumber,
+  type OrderLineDraft,
+} from "@/components/orders/order-line-fields";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { SelectField } from "@/components/ui/select-field";
 import { TextField } from "@/components/ui/text-field";
 import { formatRupiah } from "@/lib/format";
 import type { OrderCard, OrderEdit } from "@/lib/types";
@@ -23,14 +28,10 @@ type OrderEditFormProps = {
 
 // Numbers stay as text so a field can be empty while typing.
 type FormState = {
-  lines: { id: string; sku: string; quantity: string }[];
+  lines: OrderLineDraft[];
   offers: { sku: string; itemName: string; percent: string }[];
   note: string;
 };
-
-function toNumber(text: string) {
-  return /^\d{1,6}$/.test(text.trim()) ? Number(text) : NaN;
-}
 
 export function OrderEditForm({
   card,
@@ -69,14 +70,6 @@ export function OrderEditForm({
     (option) => option.freeStock > 0 && !usedSkus.includes(option.sku),
   );
 
-  function quantityError({ sku, quantity }: FormState["lines"][number]) {
-    const freeStock = itemOptions.find((option) => option.sku === sku)?.freeStock ?? 0;
-    if (freeStock < 1) return "Stok habis. Ganti atau hapus barang ini.";
-    const value = toNumber(quantity);
-    if (!(value >= 1)) return "Isi jumlah minimal 1.";
-    if (value > freeStock) return `Stok tersedia ${freeStock} buah.`;
-  }
-
   function percentError(percent: string) {
     return toNumber(percent) <= maxOfferPercent ? undefined : `Isi 0 sampai ${maxOfferPercent}.`;
   }
@@ -84,7 +77,7 @@ export function OrderEditForm({
   function toEdit(state: FormState): OrderEdit | null {
     const invalid =
       !state.lines.length ||
-      state.lines.some((line) => quantityError(line)) ||
+      state.lines.some((line) => quantityError(line, itemOptions)) ||
       state.offers.some((offer) => percentError(offer.percent));
     if (invalid) return null;
     return {
@@ -126,7 +119,7 @@ export function OrderEditForm({
     calculate(next);
   }
 
-  function changeLine(id: string, values: Partial<FormState["lines"][number]>) {
+  function changeLine(id: string, values: Partial<OrderLineDraft>) {
     change({
       ...form,
       lines: form.lines.map((line) => (line.id === id ? { ...line, ...values } : line)),
@@ -171,41 +164,16 @@ export function OrderEditForm({
             const previewLine = preview?.lines.find(({ id }) => id === line.id);
             const customerWords = card.lines.find(({ id }) => id === line.id)?.customerWords;
             return (
-              <li key={line.id} className="grid grid-cols-1 gap-3 border-t border-border pt-4">
-                <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 md:grid-cols-[minmax(0,1fr)_6.5rem_auto]">
-                  <SelectField
-                    label="Barang dan ukuran"
-                    className="col-span-2 md:col-span-1"
-                    autoFocus={index === 0 || line.id.startsWith("new-")}
-                    options={itemOptions.map((option) => ({
-                      value: option.sku,
-                      label: option.freeStock > 0 ? option.itemName : `${option.itemName} (habis)`,
-                      disabled:
-                        option.sku !== line.sku &&
-                        (option.freeStock < 1 || usedSkus.includes(option.sku)),
-                    }))}
-                    value={line.sku}
-                    onChange={(event) => changeLine(line.id, { sku: event.target.value })}
-                  />
-                  <TextField
-                    label="Jumlah"
-                    inputMode="numeric"
-                    autoComplete="off"
-                    maxLength={6}
-                    error={quantityError(line)}
-                    value={line.quantity}
-                    onChange={(event) => changeLine(line.id, { quantity: event.target.value })}
-                  />
-                  <Button
-                    variant="danger"
-                    iconOnly
-                    aria-label={`Hapus barang ${index + 1}`}
-                    className="mt-6.5 self-start"
-                    onClick={() => removeLine(line.id)}
-                  >
-                    <TrashIcon />
-                  </Button>
-                </div>
+              <OrderLineFields
+                key={line.id}
+                line={line}
+                position={index + 1}
+                itemOptions={itemOptions}
+                usedSkus={usedSkus}
+                autoFocus={index === 0 || line.id.startsWith("new-")}
+                onChange={(values) => changeLine(line.id, values)}
+                onRemove={() => removeLine(line.id)}
+              >
                 <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-small text-muted">
                   <span>{customerWords && `Pesan pelanggan: ${customerWords}`}</span>
                   {previewLine?.sku === line.sku && (
@@ -214,7 +182,7 @@ export function OrderEditForm({
                     </span>
                   )}
                 </div>
-              </li>
+              </OrderLineFields>
             );
           })}
         </ul>
