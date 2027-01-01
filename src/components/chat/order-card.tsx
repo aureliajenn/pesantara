@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { approve } from "@/app/(sales)/chat/actions";
@@ -63,7 +64,16 @@ function LineItem({ line }: { line: OrderCardLine }) {
             </span>
           </Detail>
         )}
-        {line.learnedTerm && <Detail label="Istilah tersimpan">{line.learnedTerm}</Detail>}
+        {line.learnedTerm && (
+          <Detail label="Istilah tersimpan">
+            <Link
+              href={`/pengaturan?cari=${encodeURIComponent(line.learnedTerm)}`}
+              className="rounded text-link underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-primary"
+            >
+              {line.learnedTerm}
+            </Link>
+          </Detail>
+        )}
       </dl>
       {line.offerDiscount && (
         <dl>

@@ -2,13 +2,13 @@ import { randomBytes, randomUUID, scryptSync, timingSafeEqual } from "node:crypt
 
 // Made-up accounts for the demo. The backend replaces this file.
 
-export type SalesUser = { id: string; name: string; role: string };
+export type SalesUser = { id: string; name: string; role: string; email: string };
 export type AgentShop = { id: string; name: string };
 
 type Role = "sales" | "agent";
 type StoredPassword = { salt: string; hash: Buffer };
 type Accounts = {
-  sales: (SalesUser & { email: string; password: StoredPassword })[];
+  sales: (SalesUser & { password: StoredPassword })[];
   shops: (AgentShop & { phone: string; password: StoredPassword })[];
   sessions: Map<string, { role: Role; accountId: string }>;
 };
@@ -115,7 +115,7 @@ export async function findSalesUser(token: string): Promise<SalesUser | null> {
   const { sales, sessions } = getAccounts();
   const session = sessions.get(token);
   const user = session?.role === "sales" && sales.find(({ id }) => id === session.accountId);
-  return user ? { id: user.id, name: user.name, role: user.role } : null;
+  return user ? { id: user.id, name: user.name, role: user.role, email: user.email } : null;
 }
 
 export async function findShop(token: string): Promise<AgentShop | null> {
