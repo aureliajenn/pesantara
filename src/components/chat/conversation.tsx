@@ -2,12 +2,13 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { openChat, sendApprovedReply, sendReply } from "@/app/(sales)/chat/actions";
+import { openChat, sendApprovedReply, sendQuestion, sendReply } from "@/app/(sales)/chat/actions";
 import { MessageBubble } from "@/components/chat/message-bubble";
 import { OrderCard } from "@/components/chat/order-card";
 import { OrderOutcome } from "@/components/chat/order-outcome";
 import { OrderReplyCard } from "@/components/chat/order-reply-card";
 import { FailedCard, ProcessingCard } from "@/components/chat/processing-card";
+import { QuestionCard, WaitingCard } from "@/components/chat/question-card";
 import { ReplyBox } from "@/components/chat/reply-box";
 import { REQUEST_STATUS } from "@/components/chat/request-labels";
 import { StaleDraft } from "@/components/chat/stale-draft";
@@ -25,8 +26,10 @@ type TimelineItem =
   | { type: "message"; id: string; at: string; message: Message }
   | { type: "outcome"; id: string; at: string; outcome: OrderOutcomeData };
 
-// orderReply is only set for the reply drafted after an order is approved.
-type Outgoing = Message & { orderReply?: { body: string; offerSkus: string[] } };
+// Drafts come from a card: a question to the customer, or the reply for an approved order.
+type Outgoing = Message & {
+  draft?: { kind: "question" } | { kind: "orderReply"; body: string; offerSkus: string[] };
+};
 
 // Space kept above a tall card so the latest messages stay visible.
 const CARD_TOP_GAP = 150;
@@ -49,13 +52,13 @@ function groupByDay(items: TimelineItem[]) {
 
 export function Conversation({ conversation }: { conversation: ConversationData }) {
   const { customerId, customerName, discountPercent, unreadCount } = conversation;
-  const { orderCard, orderOutcome, staleDrafts, status } = conversation;
+  const { orderCard, orderOutcome, questionCard, staleDrafts, status } = conversation;
   const router = useRouter();
   const scrollRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const [outbox, setOutbox] = useState<Outgoing[]>([]);
   const [text, setText] = useState("");
-  const [editedReply, setEditedReply] = useState<OrderReply | null>(null);
+  const [editedDraft, setEditedDraft] = useState<OrderReply | null>(null);
 
   const savedIds = new Set(conversation.messages.map((message) => message.id));
   const unsaved = outbox.filter((message) => !savedIds.has(message.id));
@@ -72,20 +75,23 @@ export function Conversation({ conversation }: { conversation: ConversationData 
     timeline.sort((a, b) => a.at.localeCompare(b.at));
   }
   timeline.push(...unsaved.map(messageItem));
-  const orderReply = unsaved.some((message) => message.orderReply) ? null : conversation.orderReply;
-  const draftReply = orderReply && editedReply;
-  const openCard =
-    status === "PROCESSING" || status === "FAILED"
-      ? status
-      : orderCard
-        ? "order"
-        : draftReply
-          ? "draft"
-          : orderReply
-            ? "reply"
-            : null;
+  const sendingDraft = unsaved.some((message) => message.draft);
+  const question = sendingDraft ? null : questionCard;
+  const orderReply = sendingDraft ? null : conversation.orderReply;
+  const draftReply = question || orderReply ? editedDraft : null;
+  const openCard = findOpenCard();
   const previousCard = useRef(openCard);
   const failedCount = messages.filter((message) => message.deliveryStatus === "FAILED").length;
+
+  function findOpenCard() {
+    if (status === "PROCESSING" || status === "FAILED" || status === "WAITING_CUSTOMER") {
+      return status;
+    }
+    if (orderCard) return "order";
+    if (draftReply) return "draft";
+    if (question) return "question";
+    return orderReply ? "reply" : null;
+  }
 
   useEffect(() => {
     if (unreadCount > 0) openChat(customerId).catch(() => {});
@@ -131,8 +137,11 @@ export function Conversation({ conversation }: { conversation: ConversationData 
   async function deliver(message: Outgoing) {
     setDelivery(message.id, "PENDING");
     try {
-      if (message.orderReply) {
-        await sendApprovedReply({ customerId, messageId: message.id, ...message.orderReply });
+      if (message.draft?.kind === "orderReply") {
+        const { body, offerSkus } = message.draft;
+        await sendApprovedReply({ customerId, messageId: message.id, body, offerSkus });
+      } else if (message.draft) {
+        await sendQuestion({ customerId, messageId: message.id, text: message.text });
       } else {
         await sendReply({ customerId, messageId: message.id, text: message.text });
       }
@@ -142,25 +151,27 @@ export function Conversation({ conversation }: { conversation: ConversationData 
     }
   }
 
-  function send(text: string, orderReply?: Outgoing["orderReply"]) {
+  function send(text: string, draft?: Outgoing["draft"]) {
     const message: Outgoing = {
       id: `reply-${Date.now()}-${Math.random().toString(36).slice(2)}`,
       sender: "SALES",
       text,
       createdAt: new Date().toISOString(),
       deliveryStatus: "PENDING",
-      orderReply,
+      draft,
     };
     setOutbox((current) => [...current, message]);
     void deliver(message);
   }
 
-  function sendOrderReply({ body, offers }: OrderReply) {
-    send([body, ...offers.map((offer) => offer.text)].join("\n\n"), {
-      body,
-      offerSkus: offers.map((offer) => offer.sku),
-    });
-    setEditedReply(null);
+  function sendDraft({ body, offers }: OrderReply) {
+    send(
+      [body, ...offers.map((offer) => offer.text)].join("\n\n"),
+      question
+        ? { kind: "question" }
+        : { kind: "orderReply", body, offerSkus: offers.map((offer) => offer.sku) },
+    );
+    setEditedDraft(null);
   }
 
   return (
@@ -198,13 +209,22 @@ export function Conversation({ conversation }: { conversation: ConversationData 
                 </div>
               ))}
             </div>
-            {(openCard === "PROCESSING" || openCard === "FAILED" || openCard === "order") && (
+            {openCard && openCard !== "draft" && openCard !== "reply" && (
               <div ref={cardRef}>
                 {staleDrafts.map((draft) => (
                   <StaleDraft key={draft.id} draft={draft} />
                 ))}
                 {openCard === "PROCESSING" && <ProcessingCard />}
                 {openCard === "FAILED" && <FailedCard customerId={customerId} />}
+                {openCard === "WAITING_CUSTOMER" && <WaitingCard customerId={customerId} />}
+                {openCard === "question" && question && (
+                  <QuestionCard
+                    card={question}
+                    customerId={customerId}
+                    onSend={() => sendDraft({ body: question.question, offers: [] })}
+                    onEdit={() => setEditedDraft({ body: question.question, offers: [] })}
+                  />
+                )}
                 {orderCard && (
                   <OrderCard
                     card={orderCard}
@@ -220,8 +240,8 @@ export function Conversation({ conversation }: { conversation: ConversationData 
                 <OrderReplyCard
                   reply={orderReply}
                   customerId={customerId}
-                  onSend={(offers) => sendOrderReply({ ...orderReply, offers })}
-                  onEdit={(offers) => setEditedReply({ ...orderReply, offers })}
+                  onSend={(offers) => sendDraft({ ...orderReply, offers })}
+                  onEdit={(offers) => setEditedDraft({ ...orderReply, offers })}
                 />
               </div>
             )}
@@ -237,17 +257,18 @@ export function Conversation({ conversation }: { conversation: ConversationData 
       {draftReply ? (
         <ReplyBox
           text={draftReply.body}
-          onTextChange={(body) => setEditedReply({ ...draftReply, body })}
-          onSend={() => sendOrderReply({ ...draftReply, body: draftReply.body.trim() })}
+          onTextChange={(body) => setEditedDraft({ ...draftReply, body })}
+          onSend={() => sendDraft({ ...draftReply, body: draftReply.body.trim() })}
           draft={{
+            title: question ? "Ubah pertanyaan untuk pelanggan" : "Ubah balasan untuk pelanggan",
             offers: draftReply.offers,
-            orderTotal: orderOutcome?.total ?? null,
+            orderTotal: question ? null : (orderOutcome?.total ?? null),
             onRemoveOffer: (sku) =>
-              setEditedReply({
+              setEditedDraft({
                 ...draftReply,
                 offers: draftReply.offers.filter((offer) => offer.sku !== sku),
               }),
-            onCancel: () => setEditedReply(null),
+            onCancel: () => setEditedDraft(null),
           }}
         />
       ) : (
