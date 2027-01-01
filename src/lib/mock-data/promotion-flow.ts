@@ -62,7 +62,7 @@ function findPromotion(id: string) {
 function blockedReason(promotion: StoredPromotion): Promotion["blockedReason"] {
   if (!acceptsPromotions(promotion.customerId)) return "OPTED_OUT";
   const outOfStock = promotion.items.some(({ sku }) => getItem(sku).freeStock < 1);
-  return promotion.status === "PROPOSED" && outOfStock ? "OUT_OF_STOCK" : null;
+  return outOfStock ? "OUT_OF_STOCK" : null;
 }
 
 function toPromotion(promotion: StoredPromotion): Promotion {

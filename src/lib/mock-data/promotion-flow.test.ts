@@ -6,11 +6,17 @@ import {
   sendOrderReply,
 } from "./chats";
 import { changeConsent } from "./customers";
+import { getPromotions, sendPromotion } from "./promotion-flow";
+import { changeItem, getItem } from "./stock";
 
 async function send(id: string, name: string, text: string) {
   await receiveCustomerMessage({ id, name }, crypto.randomUUID(), text);
   vi.advanceTimersByTime(7000);
   return (await getConversation(id))!;
+}
+
+async function findPromotion(id: string) {
+  return (await getPromotions()).promotions.find((promotion) => promotion.id === id)!;
 }
 
 beforeEach(() => {
@@ -44,5 +50,18 @@ describe("toko yang menolak promosi", () => {
     // A page that is still open can send the old offers.
     await sendOrderReply("mawar", "balasan", "Baik, Kak.", offerSkus);
     expect((await getConversation("mawar"))?.messages.at(-1)?.text).toBe("Baik, Kak.");
+  });
+});
+
+describe("promosi", () => {
+  it("yang gagal dikirim tidak bisa dikirim ulang kalau stoknya habis", async () => {
+    const failed = (await getPromotions()).promotions.find(
+      ({ status }) => status === "SEND_FAILED",
+    )!;
+    const { sku } = failed.items[0];
+    const { price, onHand } = getItem(sku);
+    expect(changeItem(sku, 0, price, { onHand, price })).toBe("SAVED");
+    expect((await findPromotion(failed.id)).blockedReason).toBe("OUT_OF_STOCK");
+    expect(await sendPromotion(failed.id, failed.message)).toBe(false);
   });
 });

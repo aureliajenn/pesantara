@@ -23,7 +23,7 @@ const REJECT_REASONS = ["Stok sudah dijanjikan", "Pelanggan baru saja memesan"];
 
 const BLOCKED = {
   OPTED_OUT: "Toko ini tidak menerima promosi, jadi pesannya tidak bisa dikirim.",
-  OUT_OF_STOCK: "Stok salah satu barangnya sudah habis. Ubah barangnya sebelum dikirim.",
+  OUT_OF_STOCK: "Stok salah satu barangnya sudah habis, jadi pesannya tidak bisa dikirim.",
 };
 
 const DELIVERY = {
