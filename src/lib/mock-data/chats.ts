@@ -1,9 +1,11 @@
-import { getOrderCard } from "@/lib/mock-data/order-cards";
+import { buildOrderCard, buildOrderReply, lockStock } from "@/lib/mock-data/order-cards";
 import type {
   Channel,
   ChatSummary,
   Conversation,
   Message,
+  OrderOutcome,
+  OrderReply,
   RequestLabel,
   RequestStatus,
 } from "@/lib/types";
@@ -22,9 +24,14 @@ type MockChat = {
   channel?: Channel;
 };
 
-type StoredChat = Omit<MockChat, "messages"> & { messages: Message[] };
+type StoredChat = Omit<MockChat, "messages"> & {
+  messages: Message[];
+  orderOutcome: OrderOutcome | null;
+  orderReply: OrderReply | null;
+};
 
 const DAY = 24 * 60;
+const SALES_NAME = "Rani";
 
 const CHATS: MockChat[] = [
   {
@@ -178,8 +185,31 @@ const CHATS: MockChat[] = [
   },
 ];
 
+function pastOutcomes(now: number): Record<string, OrderOutcome> {
+  return {
+    cendana: {
+      status: "APPROVED",
+      orderNumber: "SO-0007",
+      shippingStatus: "SHIPPED",
+      lines: [{ itemName: "Sprei Laut Biru Queen", quantity: 12 }],
+      total: 2_095_200,
+      closedBy: SALES_NAME,
+      closedAt: new Date(now - (DAY + 3) * 60_000).toISOString(),
+    },
+    kemuning: {
+      status: "REJECTED",
+      reason: "Barang tidak ada di katalog",
+      lines: [],
+      total: 0,
+      closedBy: SALES_NAME,
+      closedAt: new Date(now - (5 * DAY - 10) * 60_000).toISOString(),
+    },
+  };
+}
+
 function seed(): StoredChat[] {
   const now = Date.now();
+  const outcomes = pastOutcomes(now);
   return CHATS.map((chat) => ({
     ...chat,
     messages: chat.messages.map(([sender, minutesAgo, text], index) => ({
@@ -189,11 +219,17 @@ function seed(): StoredChat[] {
       createdAt: new Date(now - minutesAgo * 60_000).toISOString(),
       deliveryStatus: sender === "sales" ? "READ" : null,
     })),
+    orderOutcome: outcomes[chat.id] ?? null,
+    orderReply: null,
   }));
 }
 
 // Kept in server memory and shared by everyone until the server restarts.
-const store = globalThis as typeof globalThis & { mockChats?: StoredChat[] };
+const store = globalThis as typeof globalThis & {
+  mockChats?: StoredChat[];
+  mockOrderCount?: number;
+  mockLearnedTerms?: { customerId: string; term: string; productName: string }[];
+};
 
 function getStore() {
   return (store.mockChats ??= seed());
@@ -201,6 +237,14 @@ function getStore() {
 
 function findChat(customerId: string) {
   return getStore().find((chat) => chat.id === customerId);
+}
+
+function orderCardFor(chat: StoredChat) {
+  if (chat.status !== "WAITING_APPROVAL") return null;
+  const waitingShops = getStore().filter(
+    (other) => other.id !== chat.id && other.status === "WAITING_APPROVAL",
+  );
+  return buildOrderCard(chat, waitingShops);
 }
 
 export async function getChats(): Promise<ChatSummary[]> {
@@ -226,7 +270,9 @@ export async function getConversation(customerId: string): Promise<Conversation 
     discountPercent: chat.discount,
     unreadCount: chat.unread,
     messages: [...chat.messages],
-    orderCard: chat.status === "WAITING_APPROVAL" ? getOrderCard(chat.id) : null,
+    orderCard: orderCardFor(chat),
+    orderOutcome: chat.orderOutcome,
+    orderReply: chat.orderReply,
   };
 }
 
@@ -254,4 +300,68 @@ export async function addSalesReply(
     createdAt: new Date().toISOString(),
     deliveryStatus: "SENT",
   });
+}
+
+export async function approveOrder(
+  customerId: string,
+  revision: string,
+  rememberTerm: boolean,
+): Promise<boolean> {
+  const chat = findChat(customerId);
+  const card = chat && orderCardFor(chat);
+  if (!card || card.revision !== revision || card.lines.some((line) => line.quantity < 1)) {
+    return false;
+  }
+
+  lockStock(card.lines);
+  store.mockOrderCount = (store.mockOrderCount ?? 7) + 1;
+  chat.status = "COMPLETED";
+  chat.orderOutcome = {
+    status: "APPROVED",
+    orderNumber: `SO-${String(store.mockOrderCount).padStart(4, "0")}`,
+    shippingStatus: "PREPARING",
+    lines: card.lines.map(({ itemName, quantity }) => ({ itemName, quantity })),
+    total: card.total,
+    closedBy: SALES_NAME,
+    closedAt: new Date().toISOString(),
+  };
+  chat.orderReply = buildOrderReply(card, chat);
+  if (rememberTerm && card.termToRemember) {
+    (store.mockLearnedTerms ??= []).push({ customerId, ...card.termToRemember });
+  }
+  return true;
+}
+
+export async function rejectOrder(customerId: string, reason: string): Promise<void> {
+  const chat = findChat(customerId);
+  const card = chat && orderCardFor(chat);
+  if (!card) return;
+  chat.status = "REJECTED";
+  chat.orderOutcome = {
+    status: "REJECTED",
+    reason,
+    lines: card.lines.map(({ itemName, quantity }) => ({ itemName, quantity })),
+    total: card.total,
+    closedBy: SALES_NAME,
+    closedAt: new Date().toISOString(),
+  };
+}
+
+export async function sendOrderReply(
+  customerId: string,
+  messageId: string,
+  offerSkus: string[],
+): Promise<void> {
+  const chat = findChat(customerId);
+  if (!chat) throw new Error("Chat not found");
+  if (!chat.orderReply) return;
+  const offers = chat.orderReply.offers.filter((offer) => offerSkus.includes(offer.sku));
+  const text = [chat.orderReply.body, ...offers.map((offer) => offer.text)].join("\n\n");
+  await addSalesReply(customerId, messageId, text);
+  chat.orderReply = null;
+}
+
+export async function skipOrderReply(customerId: string): Promise<void> {
+  const chat = findChat(customerId);
+  if (chat) chat.orderReply = null;
 }
