@@ -47,6 +47,7 @@ export type Conversation = {
   orderCard: OrderCard | null;
   questionCard: QuestionCard | null;
   answerCard: AnswerCard | null;
+  changeCard: ChangeCard | null;
   // Why sales must handle the chat without a draft.
   manualReason: string | null;
   outcomes: OrderOutcome[];
@@ -122,7 +123,9 @@ export type OrderOutcome = {
   closedAt: string;
 } & (
   | { status: "APPROVED"; orderNumber: string; shippingStatus: ShippingStatus }
-  | { status: "REJECTED"; reason: string }
+  | { status: "CHANGED" | "CANCELLED"; orderNumber: string }
+  // The order number is set when sales refuses to change or cancel that order.
+  | { status: "REJECTED"; reason: string; orderNumber?: string }
   | { status: "ANSWERED" | "NO_REPLY" }
 );
 
@@ -149,6 +152,18 @@ export type AnswerCard = {
   // Null when the system has no data to answer with.
   answer: string | null;
   replyNeeded: boolean;
+};
+
+export type ChangeCard = {
+  // WITHDRAW closes a draft that was never approved.
+  type: "CANCEL" | "CHANGE" | "WITHDRAW";
+  orderNumber: string | null;
+  facts: Fact[];
+  total: number;
+  // Why the request can not be approved now.
+  blockedReason: string | null;
+  // Approval is refused when the card no longer matches this value.
+  revision: string;
 };
 
 export type OrderReply = {

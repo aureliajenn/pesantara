@@ -12,6 +12,7 @@ type Status = { text: string; Icon: ComponentType<{ className?: string }>; color
 
 const REJECTED: Status = { text: "Ditolak", Icon: CloseIcon, color: "text-foreground-soft" };
 const ANSWERED: Status = { text: "Dijawab", Icon: AnsweredIcon, color: "text-success" };
+const CHANGED: Status = { text: "Pesanan diubah", Icon: CheckIcon, color: "text-success" };
 const NO_REPLY: Status = {
   text: "Ditutup tanpa balasan",
   Icon: CheckIcon,
@@ -26,9 +27,19 @@ function describeOutcome(outcome: OrderOutcomeData): { title: string; verb: stri
         verb: "Disetujui",
         status: SHIPPING_STATUS[outcome.shippingStatus],
       };
+    case "CHANGED":
+      return { title: `Pesanan ${outcome.orderNumber}`, verb: "Diubah", status: CHANGED };
+    case "CANCELLED":
+      return {
+        title: `Pesanan ${outcome.orderNumber}`,
+        verb: "Dibatalkan",
+        status: SHIPPING_STATUS.CANCELLED,
+      };
     case "REJECTED":
       return {
-        title: outcome.label === "ORDER" ? "Pesanan ditolak" : "Chat ditolak",
+        title: outcome.orderNumber
+          ? `Permintaan untuk ${outcome.orderNumber} ditolak`
+          : outcome.label === "ORDER" ? "Pesanan ditolak" : "Chat ditolak",
         verb: "Ditolak",
         status: REJECTED,
       };
@@ -50,7 +61,8 @@ export function OrderOutcome({
   outcome: OrderOutcomeData;
   latest: boolean;
 }) {
-  const approved = outcome.status === "APPROVED";
+  const approved = outcome.status === "APPROVED" || outcome.status === "CHANGED";
+  const linked = approved || outcome.status === "CANCELLED";
   const { title, verb, status } = describeOutcome(outcome);
   const LabelIcon = REQUEST_LABEL[outcome.label].Icon;
 
@@ -66,7 +78,7 @@ export function OrderOutcome({
           <LabelIcon className="size-5" />
         </span>
         <div className="grid min-w-0 gap-0.5">
-          {approved ? (
+          {linked ? (
             <Link
               href={`/pesanan?nomor=${outcome.orderNumber}`}
               className="inline-flex min-h-11 w-fit items-center rounded font-semibold text-link hover:underline focus-visible:outline-2 focus-visible:outline-primary lg:min-h-0"
@@ -84,7 +96,8 @@ export function OrderOutcome({
               <p className="text-small font-semibold">{formatRupiah(outcome.total)}</p>
             </>
           ) : (
-            outcome.label === "ORDER" && (
+            outcome.label === "ORDER" &&
+            !(outcome.status === "REJECTED" && outcome.orderNumber) && (
               <p className="text-small text-foreground-soft">Belum ada rincian barang</p>
             )
           )}

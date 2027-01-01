@@ -13,6 +13,7 @@ import {
   redoQuestionWithNote,
   setQuestion,
 } from "@/lib/mock-data/question-cards";
+import { readRemainingLines } from "@/lib/mock-data/read-change";
 import { readAmount, readInvalidAmount } from "@/lib/mock-data/read-amount";
 import { getItem, getSkus } from "@/lib/mock-data/stock";
 import type { PastOrder, RequestLabel } from "@/lib/types";
@@ -130,7 +131,7 @@ function readItems(text: string, terms: ShopTerm[]) {
     .filter((item) => item !== null);
 }
 
-function readUnsoldItem(text: string): ReadItem | null {
+export function readUnsoldItem(text: string): ReadItem | null {
   const other = text.match(OTHER_GOODS)?.[0];
   const words = (other ?? text.match(CATALOG_TYPES)?.[0] ?? "").trim().split(/\s+/);
   const end = words.findIndex((word) => NOT_A_NAME.test(word));
@@ -146,7 +147,7 @@ function readUnsoldItem(text: string): ReadItem | null {
 }
 
 // Also returns items that are not in the catalog, so they are never left out silently.
-function readRequestedItems(text: string, terms: ShopTerm[]) {
+export function readRequestedItems(text: string, terms: ShopTerm[]) {
   return splitItems(text)
     .map((part) => readItem(part, terms) ?? readUnsoldItem(part))
     .filter((item) => item !== null);
@@ -301,6 +302,15 @@ function answerOrderStatus(customerId: string, latestOrder: PastOrder | undefine
       replyNeeded: true,
     },
   });
+}
+
+// Takes the named items out of the draft. False when the customer means the whole draft.
+export function removeNamedItems(customerId: string, text: string) {
+  const lines = getOpenItems(customerId, "").map((item) => ({ ...item, itemName: item.name ?? "", sku: item.sku ?? "" }));
+  const remaining = readRemainingLines(text, lines, listShopTerms(customerId));
+  if (!remaining?.length || !hasOrderDraft(customerId)) return false;
+  draftOrAsk(customerId, remaining);
+  return true;
 }
 
 // Used when the customer decides not to order and nothing was drafted.

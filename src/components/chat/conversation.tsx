@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { openChat, sendApprovedReply, sendDraft, sendReply } from "@/app/(sales)/chat/actions";
 import { AnswerCard, ManualCard } from "@/components/chat/answer-card";
+import { ChangeCard } from "@/components/chat/change-card";
 import { DaySeparator } from "@/components/chat/day-separator";
 import { MessageBubble } from "@/components/chat/message-bubble";
 import { OrderCard } from "@/components/chat/order-card";
@@ -45,7 +46,7 @@ function textDraft(body: string): OrderReply {
 
 export function Conversation({ conversation }: { conversation: ConversationData }) {
   const { customerId, customerName, discountPercent, unreadCount } = conversation;
-  const { orderCard, outcomes, staleDrafts, status } = conversation;
+  const { orderCard, changeCard, outcomes, staleDrafts, status } = conversation;
   const scrollRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const outbox = useOutbox<Outgoing>("SALES", conversation.messages, async (message) => {
@@ -90,6 +91,7 @@ export function Conversation({ conversation }: { conversation: ConversationData 
     if (status === "PROCESSING" || status === "FAILED" || status === "WAITING_CUSTOMER") {
       return status;
     }
+    if (changeCard) return "change";
     if (orderCard) return "order";
     if (draftReply) return "draft";
     if (question) return "question";
@@ -198,6 +200,9 @@ export function Conversation({ conversation }: { conversation: ConversationData 
                 )}
                 {openCard === "manual" && conversation.manualReason && (
                   <ManualCard reason={conversation.manualReason} customerId={customerId} />
+                )}
+                {changeCard && (
+                  <ChangeCard key={changeCard.revision} card={changeCard} customerId={customerId} />
                 )}
                 {orderCard && (
                   <OrderCard

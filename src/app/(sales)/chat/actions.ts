@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import {
+  approveChange,
   approveOrder,
   closeWithoutReply,
   markChatRead,
@@ -31,6 +32,13 @@ const approveSchema = z.object({
   customerId: id,
   revision: z.string().min(1).max(4000),
   rememberTerm: z.boolean(),
+});
+
+const approveChangeSchema = z.object({
+  customerId: id,
+  revision: z.string().min(1).max(8000),
+  // Saved with a cancelled order.
+  reason: z.string().trim().min(1).max(200),
 });
 
 const editSchema = z.object({
@@ -84,6 +92,14 @@ export async function approve(input: z.input<typeof approveSchema>) {
   await requireSalesUser();
   const { customerId, revision, rememberTerm } = approveSchema.parse(input);
   const approved = await approveOrder(customerId, revision, rememberTerm);
+  revalidatePath("/", "layout");
+  return approved;
+}
+
+export async function approveOrderChange(input: z.input<typeof approveChangeSchema>) {
+  await requireSalesUser();
+  const { customerId, revision, reason } = approveChangeSchema.parse(input);
+  const approved = await approveChange(customerId, revision, reason);
   revalidatePath("/", "layout");
   return approved;
 }

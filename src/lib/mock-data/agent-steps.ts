@@ -19,6 +19,7 @@ const TOOLS: Record<string, { title: string; actor: string }> = {
   send_promotion: { title: "Mengirim promosi", actor: "Sistem, setelah disetujui" },
   lock_stock: { title: "Menyisihkan stok", actor: "Sistem, setelah disetujui" },
   create_sales_order: { title: "Membuat pesanan", actor: "Sistem, setelah disetujui" },
+  change_sales_order: { title: "Menyimpan perubahan pesanan", actor: "Sistem, setelah disetujui" },
   send_chat_reply: { title: "Mengirim balasan", actor: "Sistem, setelah disetujui" },
 };
 

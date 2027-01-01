@@ -63,7 +63,7 @@ export function DraftActions({
       {problem && (
         <Alert tone="danger">
           {problem === "CHANGED"
-            ? "Stok atau harga berubah. Periksa kembali kartu ini."
+            ? "Pesanan, stok, atau harga berubah. Periksa kembali kartu ini."
             : "Pilihan belum tersimpan. Coba lagi."}
         </Alert>
       )}
