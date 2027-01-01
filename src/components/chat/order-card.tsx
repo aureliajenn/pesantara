@@ -1,7 +1,10 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
+import { AmountRow } from "@/components/chat/amount-row";
 import { OrderActions } from "@/components/chat/order-actions";
+import { OrderEditForm } from "@/components/chat/order-edit-form";
 import { CheckIcon } from "@/components/icons";
 import { Alert } from "@/components/ui/alert";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -36,15 +39,6 @@ function Detail({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function AmountRow({ label, amount, className = "" }: { label: string; amount: number; className?: string }) {
-  return (
-    <div className={`flex items-baseline justify-between gap-4 ${className}`}>
-      <dt className="min-w-0">{label}</dt>
-      <dd className="shrink-0">{formatRupiah(amount)}</dd>
-    </div>
-  );
-}
-
 function LineItem({ line }: { line: OrderCardLine }) {
   return (
     <li className="grid gap-2 border-t border-border pt-4">
@@ -59,9 +53,13 @@ function LineItem({ line }: { line: OrderCardLine }) {
         <Detail label="Kode">{line.sku}</Detail>
         <Detail label="Harga">{formatRupiah(line.unitPrice)}/buah</Detail>
         <Detail label="Stok tersedia">{line.freeStock} buah</Detail>
-        <Detail label="Pesan pelanggan">
-          <span className="rounded bg-primary/15 box-decoration-clone px-1">{line.customerWords}</span>
-        </Detail>
+        {line.customerWords && (
+          <Detail label="Pesan pelanggan">
+            <span className="rounded bg-primary/15 box-decoration-clone px-1">
+              {line.customerWords}
+            </span>
+          </Detail>
+        )}
         {line.learnedTerm && <Detail label="Istilah tersimpan">{line.learnedTerm}</Detail>}
       </dl>
       {line.offerDiscount && (
@@ -111,7 +109,26 @@ function OfferItem({ offer }: { offer: OrderCardOffer }) {
 
 export function OrderCard({ card, customerId, customerName, discountPercent }: OrderCardProps) {
   const [rememberTerm, setRememberTerm] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const editButtonRef = useRef<HTMLButtonElement>(null);
   const { offers, termToRemember } = card;
+
+  function closeEdit() {
+    flushSync(() => setEditing(false));
+    editButtonRef.current?.focus();
+  }
+
+  if (editing) {
+    return (
+      <OrderEditForm
+        card={card}
+        customerId={customerId}
+        customerName={customerName}
+        discountPercent={discountPercent}
+        onClose={closeEdit}
+      />
+    );
+  }
 
   return (
     <section
@@ -127,7 +144,7 @@ export function OrderCard({ card, customerId, customerName, discountPercent }: O
           <h3 className="text-heading font-semibold">Rincian pesanan</h3>
           <ul className="grid grid-cols-1 gap-4">
             {card.lines.map((line) => (
-              <LineItem key={line.sku} line={line} />
+              <LineItem key={line.id} line={line} />
             ))}
           </ul>
           {card.note && (
@@ -162,7 +179,13 @@ export function OrderCard({ card, customerId, customerName, discountPercent }: O
           />
         )}
       </div>
-      <OrderActions card={card} customerId={customerId} rememberTerm={rememberTerm} />
+      <OrderActions
+        card={card}
+        customerId={customerId}
+        rememberTerm={rememberTerm}
+        editButtonRef={editButtonRef}
+        onEdit={() => setEditing(true)}
+      />
     </section>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useTransition, type FormEvent } from "react";
+import { useRef, useState, useTransition, type FormEvent, type Ref } from "react";
 import { approve, reject } from "@/app/(sales)/chat/actions";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -14,9 +14,17 @@ type OrderActionsProps = {
   card: OrderCard;
   customerId: string;
   rememberTerm: boolean;
+  editButtonRef: Ref<HTMLButtonElement>;
+  onEdit: () => void;
 };
 
-export function OrderActions({ card, customerId, rememberTerm }: OrderActionsProps) {
+export function OrderActions({
+  card,
+  customerId,
+  rememberTerm,
+  editButtonRef,
+  onEdit,
+}: OrderActionsProps) {
   const [pending, startTransition] = useTransition();
   const [rejecting, setRejecting] = useState(false);
   const [cancelled, setCancelled] = useState(false);
@@ -106,14 +114,18 @@ export function OrderActions({ card, customerId, rememberTerm }: OrderActionsPro
           </div>
         </form>
       ) : (
-        <div className="grid gap-2 md:grid-cols-[minmax(0,1fr)_auto]">
+        <div className="grid grid-cols-2 gap-2 md:grid-cols-[minmax(0,1fr)_auto_auto]">
           <Button
             variant="primary"
+            className="col-span-2 md:col-span-1"
             loading={pending}
             disabled={unavailable}
             onClick={handleApprove}
           >
             Setujui pesanan, {formatRupiah(card.total)}
+          </Button>
+          <Button ref={editButtonRef} disabled={pending} onClick={onEdit}>
+            Ubah pesanan
           </Button>
           <Button
             variant="danger"

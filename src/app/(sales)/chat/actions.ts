@@ -6,7 +6,9 @@ import {
   addSalesReply,
   approveOrder,
   markChatRead,
+  previewOrderEdit,
   rejectOrder,
+  saveOrderEdit,
   sendOrderReply,
   skipOrderReply,
 } from "@/lib/mock-data/chats";
@@ -23,6 +25,18 @@ const approveSchema = z.object({
   customerId: id,
   revision: z.string().min(1).max(4000),
   rememberTerm: z.boolean(),
+});
+
+const editSchema = z.object({
+  customerId: id,
+  edit: z.object({
+    lines: z
+      .array(z.object({ id, sku: id, quantity: z.number().int().min(1).max(100_000) }))
+      .min(1)
+      .max(50),
+    offers: z.array(z.object({ sku: id, percent: z.number().int().min(0).max(100) })).max(2),
+    note: z.string().trim().max(200),
+  }),
 });
 
 const rejectSchema = z.object({
@@ -69,4 +83,16 @@ export async function sendApprovedReply(input: z.input<typeof orderReplySchema>)
 export async function skipReply(customerId: string) {
   await skipOrderReply(id.parse(customerId));
   revalidatePath("/", "layout");
+}
+
+export async function previewEdit(input: z.input<typeof editSchema>) {
+  const { customerId, edit } = editSchema.parse(input);
+  return previewOrderEdit(customerId, edit);
+}
+
+export async function saveEdit(input: z.input<typeof editSchema>) {
+  const { customerId, edit } = editSchema.parse(input);
+  const saved = await saveOrderEdit(customerId, edit);
+  revalidatePath("/", "layout");
+  return saved;
 }
