@@ -11,6 +11,8 @@ const messageSchema = z.object({
   sellerId: id,
   messageId: id,
   text: z.string().trim().min(1).max(4000),
+  // Set when the text answers a promotion with one of its buttons.
+  promotionId: id.optional(),
 });
 
 export async function openSeller(sellerId: string) {
@@ -21,7 +23,7 @@ export async function openSeller(sellerId: string) {
 
 export async function sendMessage(input: z.input<typeof messageSchema>) {
   const shop = await requireAgentShop();
-  const { sellerId, messageId, text } = messageSchema.parse(input);
-  await sendToSeller(shop, sellerId, messageId, text);
+  const { sellerId, messageId, text, promotionId } = messageSchema.parse(input);
+  await sendToSeller(shop, sellerId, messageId, text, promotionId);
   revalidatePath("/", "layout");
 }

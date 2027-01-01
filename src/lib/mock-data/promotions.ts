@@ -19,6 +19,9 @@ export type StoredPromotion = {
   reason: string;
   status: PromotionStatus;
   sentAt: string | null;
+  // The message in the chat that holds the promotion.
+  messageId: string | null;
+  sentWithReply: boolean;
   answer: string | null;
   note: string | null;
   steps: ProcessStep[];
@@ -55,9 +58,9 @@ const SEEDED: SeededPromotion[] = [
     status: "PROPOSED",
   },
   {
-    customerId: "kenanga",
-    items: [["SPR-LTB-160", 10]],
-    reason: "Membeli sprei biru ukuran Queen 2 kali.",
+    customerId: "cempaka",
+    items: [["SPR-LTB-180", 10]],
+    reason: "Sprei biru ukuran King ada di semua pesanannya.",
     status: "SENT",
     sentDaysAgo: 3,
     note: "Disetujui Rani.",
@@ -106,7 +109,15 @@ const SEEDED: SeededPromotion[] = [
   },
 ];
 
-const store = globalThis as typeof globalThis & { mockPromotions?: StoredPromotion[] };
+const store = globalThis as typeof globalThis & {
+  mockPromotions?: StoredPromotion[];
+  mockPromotionCount?: number;
+  mockPromotionOptOuts?: Set<string>;
+};
+
+export function promotionMessageId(promotionId: string) {
+  return `promotion-${promotionId}`;
+}
 
 export function searchSteps(startedAt: number, workMs: number, reason: string) {
   return timedSteps(
@@ -133,6 +144,8 @@ function seed(): StoredPromotion[] {
       status,
       items: items.map(([sku, discountPercent]) => ({ sku, discountPercent })),
       sentAt: sentAt ? new Date(sentAt).toISOString() : null,
+      messageId: promotionMessageId(`P-${index + 1}`),
+      sentWithReply: false,
       answer: answer ?? null,
       note: note ?? null,
       steps: searchSteps((sentAt ?? now) - 60 * 60 * 1000, 6000, reason),
@@ -174,7 +187,7 @@ export function seededPromotionMessages(shop: { id: string; name: string }): Mes
     const { id, customerId, sentAt, items, status, answer } = promotion;
     if (customerId !== shop.id || !sentAt || status === "SEND_FAILED") return [];
     const message = (suffix: string, sender: Message["sender"], minutes: number, text: string) => ({
-      id: `promotion-${id}${suffix}`,
+      id: `${promotionMessageId(id)}${suffix}`,
       sender,
       text,
       createdAt: new Date(Date.parse(sentAt) + minutes * 60_000).toISOString(),
@@ -194,11 +207,14 @@ export function addPromotion(
   promotion: Pick<StoredPromotion, "customerId" | "items" | "reason" | "steps">,
 ) {
   const promotions = getPromotionStore();
+  store.mockPromotionCount = (store.mockPromotionCount ?? SEEDED.length) + 1;
   const added: StoredPromotion = {
     ...promotion,
-    id: `P-${promotions.length + 1}`,
+    id: `P-${store.mockPromotionCount}`,
     status: "PROPOSED",
     sentAt: null,
+    messageId: null,
+    sentWithReply: false,
     answer: null,
     note: null,
   };
@@ -208,4 +224,91 @@ export function addPromotion(
 
 export function logPromotion(promotion: StoredPromotion, title: string, detail: string, by: string) {
   promotion.steps.push(salesStep(title, detail, by));
+}
+
+export function acceptsPromotions(customerId: string) {
+  return !store.mockPromotionOptOuts?.has(customerId);
+}
+
+function usablePromotions(customerId: string) {
+  return getPromotionStore().filter(
+    (promotion) =>
+      promotion.customerId === customerId && ["SENT", "ACCEPTED"].includes(promotion.status),
+  );
+}
+
+export function activeOffers(customerId: string): PromotionDraftItem[] {
+  return usablePromotions(customerId).flatMap(({ items }) => items);
+}
+
+// The promotion a message can be an answer to. An offer inside a reply has no answer of its own.
+export function findSentPromotion(customerId: string, messageId: string | undefined) {
+  return usablePromotions(customerId).find(
+    ({ status, sentWithReply, ...promotion }) =>
+      status === "SENT" && !sentWithReply && promotion.messageId === messageId,
+  );
+}
+
+export function recordAnswer(
+  promotion: StoredPromotion,
+  status: "ACCEPTED" | "DECLINED",
+  text: string,
+  shopName: string,
+) {
+  promotion.status = status;
+  promotion.answer = text;
+  promotion.note = "Dijawab pelanggan.";
+  logPromotion(promotion, "Dijawab pelanggan", text, shopName);
+}
+
+// The customer first accepted a promotion and then changed their mind.
+export function withdrawAnswer(customerId: string, text: string, shopName: string) {
+  const accepted = usablePromotions(customerId).filter(({ status }) => status === "ACCEPTED");
+  for (const promotion of accepted) recordAnswer(promotion, "DECLINED", text, shopName);
+}
+
+export function stopPromotions(customerId: string, text: string, shopName: string) {
+  (store.mockPromotionOptOuts ??= new Set()).add(customerId);
+  for (const promotion of usablePromotions(customerId)) {
+    recordAnswer(promotion, "DECLINED", text, shopName);
+  }
+}
+
+// One order can use the discounts of a promotion once.
+export function markPromotionsUsed(customerId: string, skus: string[], orderNumber: string) {
+  for (const promotion of usablePromotions(customerId)) {
+    if (!promotion.items.some(({ sku }) => skus.includes(sku))) continue;
+    promotion.status = "USED";
+    promotion.note = `Dipakai di ${orderNumber}.`;
+    logPromotion(promotion, "Dipakai", `Diskonnya masuk ke ${orderNumber}.`, "Sistem");
+  }
+}
+
+// An offer starts to count when the reply that holds it is sent.
+export function addSentOffer(
+  customerId: string,
+  offer: PromotionDraftItem & { reason: string },
+  messageId: string,
+  orderNumber: string,
+) {
+  const { sku, discountPercent, reason } = offer;
+  // The same item cannot wait in another promotion for this shop.
+  store.mockPromotions = getPromotionStore().flatMap((promotion) => {
+    const waiting = ["PROPOSED", "SEND_FAILED"].includes(promotion.status);
+    if (promotion.customerId !== customerId || !waiting) return [promotion];
+    const items = promotion.items.filter((item) => item.sku !== sku);
+    return items.length ? [{ ...promotion, items }] : [];
+  });
+  const promotion = addPromotion({
+    customerId,
+    items: [{ sku, discountPercent }],
+    reason,
+    steps: [],
+  });
+  promotion.status = "SENT";
+  promotion.sentAt = new Date().toISOString();
+  promotion.messageId = messageId;
+  promotion.sentWithReply = true;
+  promotion.note = `Dikirim bersama balasan ${orderNumber}.`;
+  logPromotion(promotion, "Dikirim sales", promotion.note, "Rani");
 }

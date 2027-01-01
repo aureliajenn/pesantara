@@ -5,12 +5,22 @@ import type {
   OrderCardLine,
   OrderEdit,
   OrderReply,
+  PromotionDraftItem,
   StockWarning,
 } from "@/lib/types";
 
 // Stands in for the server: stock, prices and discounts are calculated here, never in components.
 
-type Shop = { id: string; name: string; discount: number };
+type Shop = {
+  id: string;
+  name: string;
+  discount: number;
+  acceptsPromotions: boolean;
+  // From promotions the shop can still use.
+  activeOffers: PromotionDraftItem[];
+};
+
+type WaitingShop = Pick<Shop, "id" | "name">;
 
 type DraftLine = {
   id: string;
@@ -20,7 +30,6 @@ type DraftLine = {
   quantity?: number;
   customerWords?: string;
   learnedTerm?: string;
-  offerPercent?: number;
 };
 
 type Draft = {
@@ -130,7 +139,7 @@ function draftQuantity(line: DraftLine) {
   return Math.max(0, Math.min(line.quantity ?? line.requested, freeStock(line.sku)));
 }
 
-function stockWarnings(line: DraftLine, waitingShops: Shop[]): StockWarning[] {
+function stockWarnings(line: DraftLine, waitingShops: WaitingShop[]): StockWarning[] {
   const { sku, requested } = line;
   const available = freeStock(sku);
   if (available < 1) return [{ type: "OUT_OF_STOCK", requested }];
@@ -150,14 +159,19 @@ function stockWarnings(line: DraftLine, waitingShops: Shop[]): StockWarning[] {
   return warnings;
 }
 
-export function buildOrderCard(shop: Shop, waitingShops: Shop[]): OrderCard | null {
+export function buildOrderCard(shop: Shop, waitingShops: WaitingShop[]): OrderCard | null {
   const draft = getDraft(shop.id);
   return draft ? buildFromDraft(draft, shop, waitingShops) : null;
 }
 
-function buildFromDraft(draft: Draft, shop: Shop, waitingShops: Shop[]): OrderCard {
+function buildFromDraft(draft: Draft, shop: Shop, waitingShops: WaitingShop[]): OrderCard {
+  const isActive = (sku: string) => shop.activeOffers.some((offer) => offer.sku === sku);
+  const offers = (draft.offers ?? []).filter(
+    ({ sku }) => shop.acceptsPromotions && !isActive(sku),
+  );
   const lines = draft.lines.map((line): OrderCardLine => {
     const { name, price } = CATALOG[line.sku];
+    const percent = shop.activeOffers.find(({ sku }) => sku === line.sku)?.discountPercent;
     const quantity = draftQuantity(line);
     const amount = quantity * price;
     return {
@@ -167,9 +181,7 @@ function buildFromDraft(draft: Draft, shop: Shop, waitingShops: Shop[]): OrderCa
       quantity,
       unitPrice: price,
       amount,
-      offerDiscount: line.offerPercent
-        ? { percent: line.offerPercent, amount: percentOf(amount, line.offerPercent) }
-        : null,
+      offerDiscount: percent ? { percent, amount: percentOf(amount, percent) } : null,
       freeStock: freeStock(line.sku),
       customerWords: line.customerWords ?? null,
       learnedTerm: line.learnedTerm ?? null,
@@ -186,7 +198,7 @@ function buildFromDraft(draft: Draft, shop: Shop, waitingShops: Shop[]): OrderCa
   return {
     revision: JSON.stringify([
       lines.map((line) => [line.sku, line.quantity]),
-      (draft.offers ?? []).map((offer) => [offer.sku, offer.percent]),
+      offers.map((offer) => [offer.sku, offer.percent]),
       draft.note ?? "",
       total,
     ]),
@@ -195,7 +207,7 @@ function buildFromDraft(draft: Draft, shop: Shop, waitingShops: Shop[]): OrderCa
     subtotal,
     discountAmount,
     total,
-    offers: (draft.offers ?? []).map(({ sku, percent, reason }) => ({
+    offers: offers.map(({ sku, percent, reason }) => ({
       sku,
       itemName: CATALOG[sku].name,
       discountPercent: percent,
@@ -208,6 +220,7 @@ function buildFromDraft(draft: Draft, shop: Shop, waitingShops: Shop[]): OrderCa
     termToRemember: draft.termToRemember ?? null,
     itemOptions: getItemOptions(),
     maxOfferPercent: MAX_OFFER_PERCENT,
+    fromPromotion: lines.some((line) => line.offerDiscount),
   };
 }
 
@@ -261,7 +274,7 @@ function applyEdit(customerId: string, edit: OrderEdit): Draft | null {
   };
 }
 
-export function previewOrderCard(shop: Shop, waitingShops: Shop[], edit: OrderEdit) {
+export function previewOrderCard(shop: Shop, waitingShops: WaitingShop[], edit: OrderEdit) {
   const draft = applyEdit(shop.id, edit);
   return draft && buildFromDraft(draft, shop, waitingShops);
 }
@@ -272,7 +285,7 @@ export function saveOrderDraft(customerId: string, edit: OrderEdit) {
   return draft !== null;
 }
 
-export function buildOrderReply(card: OrderCard, shop: Shop): OrderReply {
+export function buildOrderReply(card: OrderCard, shop: Pick<Shop, "name" | "discount">): OrderReply {
   const incomplete = card.lines.some((line) =>
     line.warnings.some((warning) => warning.type === "LOW_STOCK"),
   );
@@ -298,6 +311,8 @@ export function buildOrderReply(card: OrderCard, shop: Shop): OrderReply {
     offers: card.offers.map((offer) => ({
       sku: offer.sku,
       itemName: offer.itemName,
+      discountPercent: offer.discountPercent,
+      reason: offer.reason,
       text: `Ada juga ${offer.itemName} dengan diskon ${offer.discountPercent}%, berlaku sampai ${formatDate(offer.validUntil)}.`,
     })),
   };

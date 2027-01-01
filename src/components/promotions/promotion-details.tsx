@@ -254,7 +254,13 @@ export function PromotionDetails({
           <h3 className="text-emphasis font-semibold">
             {canSend ? "Pratinjau pesan" : "Pesan promosi"}
           </h3>
-          <MessagePreview text={promotion.message} />
+          {promotion.sentWithReply ? (
+            <p className="rounded-2xl bg-background p-4">
+              Tawaran ini dikirim di dalam balasan pesanan, bukan sebagai pesan tersendiri.
+            </p>
+          ) : (
+            <MessagePreview text={promotion.message} />
+          )}
         </section>
       </div>
     </Modal>

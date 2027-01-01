@@ -18,20 +18,20 @@ import type { PastOrder, RequestLabel } from "@/lib/types";
 
 const store = globalThis as typeof globalThis & { mockPendingItems?: Record<string, ReadItem[]> };
 
-type ReadItem = { words: string; name?: string; sku?: string; amount?: number; missing: string[] };
+export type ReadItem = { words: string; name?: string; sku?: string; amount?: number; missing: string[] };
 
-const COMPLAINT = /cacat|retur|rusak|robek|komplain|salah kirim/i;
+export const COMPLAINT = /cacat|retur|rusak|robek|komplain|salah kirim/i;
 const SMALL_TALK = /^(makasih|terima ?kasih|oke|ok|sip|siap)\b[^\d]*$/i;
 const ORDER_STATUS = /(sudah|udah|kapan).*(dikirim|sampai|jalan)|status pesanan/i;
 const PATTERN = /\b(melati|mawar|laut|senja|awan)\b/i;
 const AMBIGUOUS = /\bbunga\b/i;
 
-function readAmount(text: string) {
+export function readAmount(text: string) {
   const amount = text.replace(/\b(180|160)(\s*x\s*200)?\b/gi, "").match(/\b\d+\b/)?.[0];
   return amount ? Number(amount) : undefined;
 }
 
-function readItem(text: string): ReadItem | null {
+export function readItem(text: string): ReadItem | null {
   const words = text.trim();
   const amount = readAmount(words);
   const pattern = words.match(PATTERN)?.[0];
@@ -61,9 +61,12 @@ function readItem(text: string): ReadItem | null {
   return { words, name, sku: size ? sku : undefined, amount, missing };
 }
 
-function readItems(text: string) {
-  return text
-    .split(/,|;|\n|\+|\bsama\b|\bdan\b/i)
+export function splitItems(text: string) {
+  return text.split(/,|;|\n|\+|\bsama\b|\bdan\b/i);
+}
+
+export function readItems(text: string) {
+  return splitItems(text)
     .map(readItem)
     .filter((item) => item !== null);
 }
@@ -114,6 +117,23 @@ function askAbout(customerId: string, items: ReadItem[]) {
       })
       .join(" "),
   });
+}
+
+export function draftOrAsk(customerId: string, items: ReadItem[]) {
+  if (items.every(isComplete)) draftOrder(customerId, items);
+  else askAbout(customerId, items);
+}
+
+// What the open request already holds, before a promotion answer is added to it.
+export function getOpenItems(customerId: string, lastText: string): ReadItem[] {
+  const lines = getOrderLines(customerId);
+  if (!lines.length) return store.mockPendingItems?.[customerId] ?? readItems(lastText);
+  return lines.map((line) => ({
+    words: line.customerWords ?? "",
+    sku: line.sku,
+    amount: line.quantity ?? line.requested,
+    missing: [],
+  }));
 }
 
 function answerOrderStatus(customerId: string, latestOrder: PastOrder | undefined) {
@@ -214,16 +234,8 @@ export function readFollowUp(customerId: string, text: string) {
 
   const items = readItems(text);
   if (!items.length || !items.every(isComplete)) return redraftWithNote(customerId, text);
-  const kept = getOrderLines(customerId).filter(
+  const kept = getOpenItems(customerId, "").filter(
     (line) => !items.some((item) => item.sku === line.sku),
   );
-  draftOrder(customerId, [
-    ...kept.map((line) => ({
-      words: line.customerWords ?? "",
-      sku: line.sku,
-      amount: line.quantity ?? line.requested,
-      missing: [],
-    })),
-    ...items,
-  ]);
+  draftOrAsk(customerId, [...kept, ...items]);
 }
