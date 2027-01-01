@@ -1,37 +1,41 @@
 "use client";
 
 import { useState, useTransition, type Ref } from "react";
-import { approve, redoDraft, reject } from "@/app/(sales)/chat/actions";
+import { redoDraft, reject } from "@/app/(sales)/chat/actions";
 import { NoteForm } from "@/components/chat/note-form";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { formatRupiah } from "@/lib/format";
-import type { OrderCard } from "@/lib/types";
 
 const REJECT_REASONS = ["Spam", "Sudah diurus lewat telepon"];
 
-type OrderActionsProps = {
-  card: OrderCard;
+type DraftActionsProps = {
   customerId: string;
-  rememberTerm: boolean;
-  editButtonRef: Ref<HTMLButtonElement>;
+  primaryLabel: string;
+  primaryDisabled?: boolean;
+  // Return false when the draft changed and must be checked again.
+  onPrimary: () => Promise<boolean> | void;
+  editLabel: string;
+  editButtonRef?: Ref<HTMLButtonElement>;
   onEdit: () => void;
+  notePlaceholder: string;
 };
 
-export function OrderActions({
-  card,
+export function DraftActions({
   customerId,
-  rememberTerm,
+  primaryLabel,
+  primaryDisabled,
+  onPrimary,
+  editLabel,
   editButtonRef,
   onEdit,
-}: OrderActionsProps) {
+  notePlaceholder,
+}: DraftActionsProps) {
   const [pending, startTransition] = useTransition();
   const [form, setForm] = useState<"redo" | "reject" | null>(null);
   const [cancelled, setCancelled] = useState<"redo" | "reject" | null>(null);
   const [problem, setProblem] = useState<"CHANGED" | "FAILED" | null>(null);
-  const unavailable = card.lines.some((line) => line.quantity < 1);
 
-  function run(action: () => Promise<boolean | void>) {
+  function run(action: () => Promise<boolean | void> | void) {
     setProblem(null);
     startTransition(async () => {
       try {
@@ -64,7 +68,7 @@ export function OrderActions({
       {form === "redo" && (
         <NoteForm
           label="Catatan untuk AI"
-          placeholder="Dia minta yang queen, bukan king"
+          placeholder={notePlaceholder}
           submitLabel="Minta ulang"
           submitVariant="primary"
           pending={pending}
@@ -90,12 +94,11 @@ export function OrderActions({
             variant="primary"
             className="grow basis-full xl:basis-auto"
             loading={pending}
-            disabled={unavailable}
-            onClick={() =>
-              run(() => approve({ customerId, revision: card.revision, rememberTerm }))
-            }
+            data-autofocus
+            disabled={primaryDisabled}
+            onClick={() => run(onPrimary)}
           >
-            Setujui pesanan, {formatRupiah(card.total)}
+            {primaryLabel}
           </Button>
           <Button
             ref={editButtonRef}
@@ -103,7 +106,7 @@ export function OrderActions({
             disabled={pending}
             onClick={onEdit}
           >
-            Ubah pesanan
+            {editLabel}
           </Button>
           <Button
             className="flex-auto xl:flex-none"
