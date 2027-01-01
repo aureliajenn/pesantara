@@ -1,40 +1,71 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { openChat, sendReply } from "@/app/(sales)/chat/actions";
+import { openChat, sendApprovedReply, sendReply } from "@/app/(sales)/chat/actions";
 import { MessageBubble } from "@/components/chat/message-bubble";
 import { OrderCard } from "@/components/chat/order-card";
+import { OrderOutcome } from "@/components/chat/order-outcome";
+import { OrderReplyCard } from "@/components/chat/order-reply-card";
 import { ReplyBox } from "@/components/chat/reply-box";
 import { EmptyState } from "@/components/ui/states";
 import { formatChatDay } from "@/lib/format";
-import type { Conversation as ConversationData, DeliveryStatus, Message } from "@/lib/types";
+import type {
+  Conversation as ConversationData,
+  DeliveryStatus,
+  Message,
+  OrderOutcome as OrderOutcomeData,
+} from "@/lib/types";
+
+type TimelineItem =
+  | { type: "message"; id: string; at: string; message: Message }
+  | { type: "outcome"; id: string; at: string; outcome: OrderOutcomeData };
+
+// offerSkus is only set for the reply drafted after an order is approved.
+type Outgoing = Message & { offerSkus?: string[] };
 
 // Space kept above a tall card so the latest messages stay visible.
 const CARD_TOP_GAP = 150;
 
-function groupByDay(messages: Message[]) {
-  const groups: { day: string; messages: Message[] }[] = [];
-  for (const message of messages) {
-    const day = formatChatDay(message.createdAt);
+function messageItem(message: Message): TimelineItem {
+  return { type: "message", id: message.id, at: message.createdAt, message };
+}
+
+function groupByDay(items: TimelineItem[]) {
+  const groups: { day: string; items: TimelineItem[] }[] = [];
+  for (const item of items) {
+    const day = formatChatDay(item.at);
     const group = groups.at(-1);
-    if (group?.day === day) group.messages.push(message);
-    else groups.push({ day, messages: [message] });
+    if (group?.day === day) group.items.push(item);
+    else groups.push({ day, items: [item] });
   }
   return groups;
 }
 
 export function Conversation({ conversation }: { conversation: ConversationData }) {
-  const { customerId, customerName, discountPercent, orderCard, unreadCount } = conversation;
+  const { customerId, customerName, discountPercent, unreadCount } = conversation;
+  const { orderCard, orderOutcome } = conversation;
   const scrollRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
-  const [outbox, setOutbox] = useState<Message[]>([]);
+  const [outbox, setOutbox] = useState<Outgoing[]>([]);
 
   const savedIds = new Set(conversation.messages.map((message) => message.id));
-  const messages = [
-    ...conversation.messages,
-    ...outbox.filter((message) => !savedIds.has(message.id)),
-  ];
+  const unsaved = outbox.filter((message) => !savedIds.has(message.id));
+  const messages = [...conversation.messages, ...unsaved];
   const messageCount = messages.length;
+  const timeline = conversation.messages.map(messageItem);
+  if (orderOutcome) {
+    timeline.push({
+      type: "outcome",
+      id: "order-outcome",
+      at: orderOutcome.closedAt,
+      outcome: orderOutcome,
+    });
+    timeline.sort((a, b) => a.at.localeCompare(b.at));
+  }
+  timeline.push(...unsaved.map(messageItem));
+  const orderReply = unsaved.some((message) => message.offerSkus) ? null : conversation.orderReply;
+  const openCard = orderCard ? "order" : orderReply ? "reply" : null;
+  const previousCard = useRef(openCard);
   const failedCount = messages.filter((message) => message.deliveryStatus === "FAILED").length;
 
   useEffect(() => {
@@ -49,7 +80,14 @@ export function Conversation({ conversation }: { conversation: ConversationData 
       ? card.getBoundingClientRect().top - area.getBoundingClientRect().top + area.scrollTop
       : Infinity;
     area.scrollTo({ top: Math.min(cardTop - CARD_TOP_GAP, area.scrollHeight) });
-  }, [messageCount, failedCount]);
+  }, [messageCount, failedCount, openCard]);
+
+  useEffect(() => {
+    if (previousCard.current === openCard) return;
+    previousCard.current = openCard;
+    const nextButton = cardRef.current?.querySelector<HTMLElement>("[data-autofocus]");
+    (nextButton ?? scrollRef.current)?.focus({ preventScroll: true });
+  }, [openCard]);
 
   function setDelivery(messageId: string, deliveryStatus: DeliveryStatus) {
     setOutbox((current) =>
@@ -59,23 +97,32 @@ export function Conversation({ conversation }: { conversation: ConversationData 
     );
   }
 
-  async function deliver(message: Message) {
+  async function deliver(message: Outgoing) {
     setDelivery(message.id, "PENDING");
     try {
-      await sendReply({ customerId, messageId: message.id, text: message.text });
+      if (message.offerSkus) {
+        await sendApprovedReply({
+          customerId,
+          messageId: message.id,
+          offerSkus: message.offerSkus,
+        });
+      } else {
+        await sendReply({ customerId, messageId: message.id, text: message.text });
+      }
       setDelivery(message.id, "SENT");
     } catch {
       setDelivery(message.id, "FAILED");
     }
   }
 
-  function send(text: string) {
-    const message: Message = {
+  function send(text: string, offerSkus?: string[]) {
+    const message: Outgoing = {
       id: `reply-${Date.now()}-${Math.random().toString(36).slice(2)}`,
       sender: "SALES",
       text,
       createdAt: new Date().toISOString(),
       deliveryStatus: "PENDING",
+      offerSkus,
     };
     setOutbox((current) => [...current, message]);
     void deliver(message);
@@ -93,19 +140,23 @@ export function Conversation({ conversation }: { conversation: ConversationData 
         {messageCount ? (
           <div className="mx-auto flex min-h-full max-w-220 flex-col justify-end gap-2 px-4 py-4 lg:px-6">
             <div role="log" aria-label="Pesan" className="grid grid-cols-1 gap-2">
-              {groupByDay(messages).map((group) => (
+              {groupByDay(timeline).map((group) => (
                 <div key={group.day} className="grid grid-cols-1 gap-2">
                   <p className="mt-2 mb-1 justify-self-center rounded-full bg-border px-4 py-1 text-small font-medium text-foreground-soft">
                     {group.day}
                   </p>
-                  {group.messages.map((message) => (
-                    <MessageBubble
-                      key={message.id}
-                      message={message}
-                      customerName={customerName}
-                      onRetry={() => void deliver(message)}
-                    />
-                  ))}
+                  {group.items.map((item) =>
+                    item.type === "outcome" ? (
+                      <OrderOutcome key={item.id} outcome={item.outcome} />
+                    ) : (
+                      <MessageBubble
+                        key={item.id}
+                        message={item.message}
+                        customerName={customerName}
+                        onRetry={() => void deliver(item.message)}
+                      />
+                    ),
+                  )}
                 </div>
               ))}
             </div>
@@ -113,9 +164,15 @@ export function Conversation({ conversation }: { conversation: ConversationData 
               <div ref={cardRef}>
                 <OrderCard
                   card={orderCard}
+                  customerId={customerId}
                   customerName={customerName}
                   discountPercent={discountPercent}
                 />
+              </div>
+            )}
+            {!orderCard && orderReply && (
+              <div ref={cardRef}>
+                <OrderReplyCard reply={orderReply} customerId={customerId} onSend={send} />
               </div>
             )}
           </div>
@@ -127,7 +184,7 @@ export function Conversation({ conversation }: { conversation: ConversationData 
           />
         )}
       </div>
-      <ReplyBox onSend={send} />
+      <ReplyBox onSend={(text) => send(text)} />
     </>
   );
 }
