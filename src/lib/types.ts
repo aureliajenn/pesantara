@@ -318,3 +318,35 @@ export type PromotionShop = {
 export type PromotionProduct = Omit<PromotionItem, "discountPercent" | "offerPrice">;
 
 export type PromotionSearch = { running: boolean; foundCount: number };
+
+export type StockStatus = "EMPTY" | "OLD" | "LOW" | "SAFE";
+
+export type StockItem = {
+  sku: string;
+  name: string;
+  productName: string;
+  variant: string;
+  price: number;
+  onHand: number;
+  locked: number;
+  freeStock: number;
+  // The part of the free stock that has been in the warehouse too long.
+  oldFreeStock: number;
+  daysInWarehouse: number;
+  status: StockStatus;
+};
+
+export type NewProduct = {
+  sku: string;
+  productName: string;
+  variant: string;
+  price: number;
+  quantity: number;
+};
+
+export type StockChangeResult =
+  | "SAVED"
+  | "CHANGED"
+  | "SKU_TAKEN"
+  | "NAME_TAKEN"
+  | "BELOW_LOCKED";

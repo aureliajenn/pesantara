@@ -1,4 +1,5 @@
-import { findItem, getItem } from "@/lib/mock-data/order-cards";
+import { findItem } from "@/lib/mock-data/order-cards";
+import { getItem } from "@/lib/mock-data/stock";
 import { setTopic } from "@/lib/mock-data/answer-cards";
 import { setQuestion } from "@/lib/mock-data/question-cards";
 import {
@@ -33,10 +34,6 @@ export function isPromotionStop(text: string) {
   return STOP.test(text);
 }
 
-function productName(sku: string) {
-  return getItem(sku).name.replace(/ (King|Queen)$/, "");
-}
-
 // Fills in what the customer leaves out, such as the size, from the promoted items.
 function readPromotedItem(text: string, skus: string[]): ReadItem | null {
   const item = readItem(text);
@@ -45,7 +42,7 @@ function readPromotedItem(text: string, skus: string[]): ReadItem | null {
   const type = text.match(TYPES)?.[0].toLowerCase();
   const matches = skus.filter((sku) =>
     item
-      ? productName(sku) === item.name
+      ? getItem(sku).productName === item.name
       : !type || getItem(sku).name.toLowerCase().startsWith(type),
   );
   if (!amount || matches.length !== 1) return item;

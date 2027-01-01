@@ -2,7 +2,6 @@ import { clearTopic, getTopicSku, setTopic } from "@/lib/mock-data/answer-cards"
 import {
   findItem,
   getDefaultOffers,
-  getItem,
   getOrderLines,
   redraftWithNote,
   setOrderDraft,
@@ -12,6 +11,7 @@ import {
   redoQuestionWithNote,
   setQuestion,
 } from "@/lib/mock-data/question-cards";
+import { getItem, getSkus } from "@/lib/mock-data/stock";
 import type { PastOrder, RequestLabel } from "@/lib/types";
 
 // Imitates the agent that reads customer messages. The backend replaces this file.
@@ -31,11 +31,25 @@ export function readAmount(text: string) {
   return amount ? Number(amount) : undefined;
 }
 
+// Products that sales added later are found by their full name.
+function findNamedItem(text: string) {
+  const words = text.toLowerCase().split(/\s+/);
+  const has = (name: string) => name.toLowerCase().split(" ").every((word) => words.includes(word));
+  const skus = getSkus().filter((sku) => has(getItem(sku).productName));
+  if (!skus.length) return null;
+  const sku = skus.length === 1 ? skus[0] : skus.find((other) => has(getItem(other).variant));
+  return sku
+    ? { name: getItem(sku).name, sku, missing: [] }
+    : { name: getItem(skus[0]).productName, missing: ["Ukuran"] };
+}
+
 export function readItem(text: string): ReadItem | null {
   const words = text.trim();
   const amount = readAmount(words);
   const pattern = words.match(PATTERN)?.[0];
   if (!pattern) {
+    const named = findNamedItem(words);
+    if (named) return { words, amount, ...named, missing: [...named.missing, ...(amount ? [] : ["Jumlah"])] };
     if (!AMBIGUOUS.test(words)) return null;
     return { words, amount, missing: ["Produk"] };
   }
@@ -56,7 +70,7 @@ export function readItem(text: string): ReadItem | null {
         : "";
   const sku = findItem(`${type} ${pattern} ${size}`);
   if (!sku) return null;
-  const name = size ? getItem(sku).name : getItem(sku).name.replace(/ (King|Queen)$/, "");
+  const name = size ? getItem(sku).name : getItem(sku).productName;
   const missing = [...(size ? [] : ["Ukuran"]), ...(amount ? [] : ["Jumlah"])];
   return { words, name, sku: size ? sku : undefined, amount, missing };
 }
