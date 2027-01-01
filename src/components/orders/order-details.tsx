@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useState, useTransition } from "react";
 import {
   cancelApprovedOrder,
@@ -14,6 +13,7 @@ import { OrderStatusBadge } from "@/components/orders/order-status-badge";
 import { ShippingProgress } from "@/components/orders/shipping-progress";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { ButtonLink } from "@/components/ui/button-link";
 import { Modal } from "@/components/ui/modal";
 import { Switch } from "@/components/ui/switch";
 import { TextField } from "@/components/ui/text-field";
@@ -103,12 +103,7 @@ export function OrderDetails({ order, onClose }: OrderDetailsProps) {
           Ubah pesanan
         </Button>
       )}
-      <Link
-        href={`/chat/${order.customerId}`}
-        className="inline-flex min-h-11 items-center justify-center rounded-full px-4 font-medium ring-1 ring-border-strong ring-inset hover:bg-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary lg:min-h-9"
-      >
-        Buka chat
-      </Link>
+      <ButtonLink href={`/chat/${order.customerId}`}>Buka chat</ButtonLink>
       {preparing && (
         <Button variant="primary" loading={pending} onClick={() => move("SHIPPED")}>
           Tandai dikirim
