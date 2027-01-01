@@ -1,12 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   approveOrder,
+  cancelOrder,
   getConversation,
+  getOrders,
   receiveCustomerMessage,
   sendOrderReply,
 } from "./chats";
 import { changeConsent } from "./customers";
-import { createPromotion, getPromotions, sendPromotion } from "./promotion-flow";
+import {
+  createPromotion,
+  getPromotions,
+  searchPromotions,
+  sendPromotion,
+} from "./promotion-flow";
 import { changeItem, getItem } from "./stock";
 
 async function send(id: string, name: string, text: string, promotionId?: string) {
@@ -71,5 +78,19 @@ describe("promosi", () => {
     const { orderCard } = await send("seruni", "Toko Seruni", "Mau 5", id);
     expect(await approveOrder("seruni", orderCard!.revision, false)).toBe(true);
     expect((await findPromotion(id)).status).toBe("USED");
+  });
+
+  it("tidak diusulkan dari pesanan yang dibatalkan", async () => {
+    const { orderCard } = await send("baru", "Toko Baru", "pesan sprei melati biru king 5");
+    await approveOrder("baru", orderCard!.revision, false);
+    const order = (await getOrders()).orders.find(({ customerId }) => customerId === "baru")!;
+    await cancelOrder(order.orderNumber, "Batal", false);
+
+    await getPromotions();
+    await searchPromotions();
+    vi.advanceTimersByTime(7000);
+    const { promotions, search } = await getPromotions();
+    expect(search.foundCount).toBeGreaterThan(0);
+    expect(promotions.some(({ customerId }) => customerId === "baru")).toBe(false);
   });
 });

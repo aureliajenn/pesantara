@@ -100,7 +100,9 @@ function matchItem(customerId: string, sku: string) {
   const words = getItem(sku).name.split(" ");
   const kind = words[0];
   const size = words.at(-1);
-  const orders = listShopOrders(customerId);
+  const orders = listShopOrders(customerId).filter(
+    (order) => order.shippingStatus !== "CANCELLED",
+  );
   const count = (matches: (words: string[]) => boolean) =>
     orders.filter((order) => order.lines.some((line) => matches(line.itemName.split(" ")))).length;
   const sameKind = count((other) => other[0] === kind);
