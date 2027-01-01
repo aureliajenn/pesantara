@@ -26,6 +26,15 @@ export function formatRupiah(amount: number) {
   return `${amount < 0 ? "−" : ""}Rp${wholeNumber.format(Math.abs(amount))}`;
 }
 
+const seconds = new Intl.NumberFormat("id-ID", {
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+});
+
+export function formatDuration(ms: number) {
+  return `${seconds.format(ms / 1000)} dtk`;
+}
+
 export function formatDate(iso: string) {
   return fullDate.format(new Date(iso));
 }

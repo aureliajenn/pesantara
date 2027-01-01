@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { formatChatDay, formatChatTime, formatDate, formatRupiah } from "./format";
+import {
+  formatChatDay,
+  formatChatTime,
+  formatDate,
+  formatDuration,
+  formatRupiah,
+} from "./format";
 
 // 1 Januari 2027, 00.30 WIB
 const now = new Date("2026-12-31T17:30:00Z");
@@ -40,5 +46,12 @@ describe("formatRupiah", () => {
 describe("formatDate", () => {
   it("memakai tanggal WIB", () => {
     expect(formatDate("2026-12-31T17:05:00Z")).toBe("1 Januari 2027");
+  });
+});
+
+describe("formatDuration", () => {
+  it("menampilkan detik dengan satu angka di belakang koma", () => {
+    expect(formatDuration(3100)).toBe("3,1 dtk");
+    expect(formatDuration(60_000)).toBe("60,0 dtk");
   });
 });
