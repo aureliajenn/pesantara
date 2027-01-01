@@ -38,7 +38,7 @@ export function MessageBubble({
         }`}
       >
         <span className="sr-only">{own ? "Anda: " : `${otherName}: `}</span>
-        {message.promotionId && (
+        {message.promotionId && message.sender === "SALES" && (
           <p className="flex items-center gap-1 text-caption font-semibold text-link">
             <PromotionIcon className="size-3.5" />
             Promosi

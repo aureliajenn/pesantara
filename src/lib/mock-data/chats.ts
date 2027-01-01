@@ -4,7 +4,7 @@ import {
   toolStep,
   type ToolCall,
 } from "@/lib/mock-data/agent-steps";
-import { buildAnswerCard, redoAnswerWithNote } from "@/lib/mock-data/answer-cards";
+import { buildAnswerCard, redoAnswerWithNote, setTopic } from "@/lib/mock-data/answer-cards";
 import {
   buildOrderCard,
   buildOrderReply,
@@ -24,8 +24,28 @@ import {
   seedOrders,
   summarizeShops,
 } from "@/lib/mock-data/orders";
-import { seededPromotionMessages } from "@/lib/mock-data/promotions";
-import { readFollowUp, readNewRequest } from "@/lib/mock-data/read-chat";
+import {
+  acceptsPromotions,
+  activeOffers,
+  addSentOffer,
+  findSentPromotion,
+  getPromotionStore,
+  markPromotionsUsed,
+  recordAnswer,
+  seededPromotionMessages,
+  stopPromotions,
+  validUntil,
+  withdrawAnswer,
+} from "@/lib/mock-data/promotions";
+import {
+  clearPromotionQuestion,
+  draftPromotionOrder,
+  isPromotionStop,
+  readPromotionAmount,
+  readPromotionAnswer,
+  thankForAnswer,
+} from "@/lib/mock-data/read-promotion";
+import { getOpenItems, readFollowUp, readNewRequest } from "@/lib/mock-data/read-chat";
 import { getQuestionCard, redoQuestionWithNote } from "@/lib/mock-data/question-cards";
 import { formatRupiah } from "@/lib/format";
 import { describeLines } from "@/lib/order-lines";
@@ -33,6 +53,7 @@ import { cancelledOrderMessage, changedOrderMessage } from "@/lib/order-messages
 import { SHIPPING_LABEL } from "@/lib/order-status";
 import type {
   AgentOrder,
+  AgentPromotion,
   Channel,
   ChatSummary,
   Conversation,
@@ -305,7 +326,7 @@ function agentCalls(chat: StoredChat): ToolCall[] {
     ];
   }
   const question = getQuestionCard(chat.id);
-  const order = question ? null : buildOrderCard(chat, []);
+  const order = question ? null : buildOrderCard(withOffers(chat), []);
   if (!order) {
     return [
       ["plan", 800, READ_PLAN],
@@ -439,9 +460,20 @@ function otherWaitingShops(chat: StoredChat) {
   );
 }
 
+function withOffers(chat: StoredChat) {
+  const { id, name, discount } = chat;
+  return {
+    id,
+    name,
+    discount,
+    acceptsPromotions: acceptsPromotions(id),
+    activeOffers: activeOffers(id),
+  };
+}
+
 function orderCardFor(chat: StoredChat) {
   if (!isWaiting(chat, "ORDER")) return null;
-  return buildOrderCard(chat, otherWaitingShops(chat));
+  return buildOrderCard(withOffers(chat), otherWaitingShops(chat));
 }
 
 function questionCardFor(chat: StoredChat) {
@@ -565,7 +597,7 @@ export async function previewOrderEdit(
 ): Promise<OrderCard | null> {
   const chat = findChat(customerId);
   if (chat?.status !== "WAITING_APPROVAL") return null;
-  return previewOrderCard(chat, otherWaitingShops(chat), edit);
+  return previewOrderCard(withOffers(chat), otherWaitingShops(chat), edit);
 }
 
 export async function saveOrderEdit(customerId: string, edit: OrderEdit): Promise<boolean> {
@@ -594,6 +626,8 @@ export async function approveOrder(
   }
 
   const order = createOrder(card, chat, SALES_NAME);
+  const discounted = card.lines.filter((line) => line.offerDiscount).map((line) => line.sku);
+  markPromotionsUsed(customerId, discounted, order.orderNumber);
   chat.status = "COMPLETED";
   chat.staleDrafts = [];
   chat.outcomes.push({
@@ -696,6 +730,9 @@ export async function sendOrderReply(
   const offers = chat.orderReply.offers.filter((offer) => offerSkus.includes(offer.sku));
   const text = [body, ...offers.map((offer) => offer.text)].join("\n\n");
   await addSalesReply(customerId, messageId, text);
+  for (const offer of offers) {
+    addSentOffer(customerId, offer, messageId, chat.orderReply.orderNumber ?? "pesanan");
+  }
   chat.orderReply = null;
 }
 
@@ -773,23 +810,7 @@ function addChat(shop: { id: string; name: string }): StoredChat {
   return chat;
 }
 
-export async function receiveCustomerMessage(
-  shop: { id: string; name: string },
-  messageId: string,
-  text: string,
-): Promise<void> {
-  const customerId = shop.id;
-  const chat = findChat(customerId) ?? addChat(shop);
-  if (chat.messages.some((message) => message.id === messageId)) return;
-
-  const open = OPEN_STATUSES.includes(chat.status);
-  if (open) addStaleDraft(chat, "Pelanggan mengirim pesan baru.");
-  else {
-    chat.staleDrafts = [];
-    chat.steps = [];
-  }
-  // Steps of an interrupted run are dropped.
-  chat.steps = chat.steps.filter((step) => Date.parse(step.at) <= Date.now());
+function addCustomerMessage(chat: StoredChat, messageId: string, text: string) {
   chat.messages.push({
     id: messageId,
     sender: "CUSTOMER",
@@ -799,8 +820,73 @@ export async function receiveCustomerMessage(
   });
   chat.unread += 1;
   chat.steps.push(salesStep("Pesan masuk", text, chat.name));
-  if (open && chat.label === "ORDER") readFollowUp(customerId, text);
-  else if (!open || chat.label !== "MANUAL") {
+}
+
+export async function receiveCustomerMessage(
+  shop: { id: string; name: string },
+  messageId: string,
+  text: string,
+  promotionId?: string,
+): Promise<void> {
+  const customerId = shop.id;
+  const chat = findChat(customerId) ?? addChat(shop);
+  if (chat.messages.some((message) => message.id === messageId)) return;
+
+  const open = OPEN_STATUSES.includes(chat.status);
+  const previousMessage = chat.messages.at(-1);
+  const promotion = findSentPromotion(
+    customerId,
+    promotionId
+      ? chat.messages.find((message) => message.promotionId === promotionId)?.id
+      : previousMessage?.id,
+  );
+  const promotedSkus = promotion?.items.map(({ sku }) => sku) ?? [];
+  const answer = promotion ? readPromotionAnswer(text, promotedSkus) : null;
+  const stopped = isPromotionStop(text);
+  const declined = stopped || answer?.type === "DECLINED";
+  if (stopped) stopPromotions(customerId, text, chat.name);
+  else if (promotion && answer && answer.type !== "QUESTION") {
+    recordAnswer(promotion, answer.type, text, chat.name);
+  }
+  if (open && declined && (answerCardFor(chat)?.replyNeeded ?? true)) {
+    // Saying no to a promotion does not change a request that still needs an answer.
+    addCustomerMessage(chat, messageId, text);
+    return;
+  }
+  const lastText = chat.messages.findLast((message) => message.sender === "CUSTOMER")?.text;
+  const openItems =
+    open && chat.label === "ORDER" ? getOpenItems(customerId, lastText ?? "") : [];
+  if (open) addStaleDraft(chat, "Pelanggan mengirim pesan baru.");
+  else {
+    chat.staleDrafts = [];
+    chat.steps = [];
+  }
+  // Steps of an interrupted run are dropped.
+  chat.steps = chat.steps.filter((step) => Date.parse(step.at) <= Date.now());
+  addCustomerMessage(chat, messageId, text);
+  if (!open) clearPromotionQuestion(customerId);
+  if (open && chat.label === "MANUAL") {
+    // Sales handles the whole chat, so nothing is drafted.
+  } else if (declined) {
+    thankForAnswer(customerId, stopped);
+    chat.label = "QUESTION";
+  } else if (answer?.type === "ACCEPTED") {
+    draftPromotionOrder(customerId, promotedSkus, answer.items, openItems);
+    chat.label = "ORDER";
+  } else if (answer?.type === "QUESTION" && (!open || chat.label === "QUESTION")) {
+    setTopic(customerId, { type: answer.about, sku: answer.sku });
+    chat.label = "QUESTION";
+  } else if (open && chat.label === "ORDER") {
+    const result = readPromotionAmount(customerId, text);
+    if (!result) readFollowUp(customerId, text);
+    if (result === "WITHDRAWN") {
+      withdrawAnswer(customerId, text, chat.name);
+      if (!getOpenItems(customerId, "").length) {
+        thankForAnswer(customerId);
+        chat.label = "QUESTION";
+      }
+    }
+  } else {
     chat.label = readNewRequest(customerId, text, pastOrdersFor(chat)[0]);
     chat.manualReason = COMPLAINT_REASON;
   }
@@ -815,7 +901,7 @@ export function markReadByCustomer(customerId: string) {
 
 export function getAgentView(customerId: string) {
   const chat = findChat(customerId);
-  if (!chat) return { messages: [], orders: [], discountPercent: NEW_SHOP_DISCOUNT };
+  if (!chat) return { messages: [], orders: [], promotions: [], discountPercent: NEW_SHOP_DISCOUNT };
   let unread = chat.unread;
   const messages = chat.messages.toReversed().map((message): Message => {
     if (message.sender === "SALES") return message;
@@ -837,6 +923,14 @@ export function getAgentView(customerId: string) {
           orderedAt,
         }),
       ),
+    promotions: getPromotionStore()
+      .filter((promotion) => promotion.customerId === customerId && promotion.sentAt)
+      .map((promotion): AgentPromotion => ({
+        id: promotion.id,
+        status:
+          promotion.status === "SENT" ? "OPEN" : promotion.status === "EXPIRED" ? "ENDED" : "ANSWERED",
+        validUntil: validUntil(promotion),
+      })),
     discountPercent: chat.discount,
   };
 }
@@ -920,11 +1014,16 @@ export function listShops() {
   }));
 }
 
-export function addPromotionMessage(customerId: string, promotionId: string, text: string) {
+export function addPromotionMessage(
+  customerId: string,
+  promotionId: string,
+  messageId: string,
+  text: string,
+) {
   const chat = findChat(customerId);
   if (!chat) throw new Error("Chat not found");
   chat.messages.push({
-    id: `promotion-${promotionId}`,
+    id: messageId,
     sender: "SALES",
     text,
     createdAt: new Date().toISOString(),

@@ -8,7 +8,7 @@ import { CardHeading } from "@/components/chat/card-heading";
 import { CardStatus } from "@/components/chat/card-status";
 import { DraftActions } from "@/components/chat/draft-actions";
 import { OrderEditForm } from "@/components/chat/order-edit-form";
-import { CheckIcon } from "@/components/icons";
+import { CheckIcon, PromotionIcon } from "@/components/icons";
 import { Alert } from "@/components/ui/alert";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Switch } from "@/components/ui/switch";
@@ -142,6 +142,11 @@ export function OrderCard({ card, customerId, customerName, discountPercent }: O
       <div className="grid grid-cols-1 gap-5 p-4 lg:p-5">
         <div className="grid grid-cols-1 gap-4">
           <CardHeading title="Rincian pesanan" customerId={customerId} label="ORDER" />
+          {card.fromPromotion && (
+            <StatusBadge tone="info" icon={<PromotionIcon />}>
+              Dari promosi
+            </StatusBadge>
+          )}
           <ul className="grid grid-cols-1 gap-4">
             {card.lines.map((line) => (
               <LineItem key={line.id} line={line} />

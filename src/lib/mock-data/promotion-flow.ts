@@ -9,10 +9,12 @@ import {
 import { listShopOrders } from "@/lib/mock-data/orders";
 import {
   PROMOTION_VALID_MS,
+  acceptsPromotions,
   addPromotion,
   getPromotionStore,
   logPromotion,
   priceItem,
+  promotionMessageId,
   searchSteps,
   validUntil,
   type StoredPromotion,
@@ -37,15 +39,10 @@ const MAX_PROPOSALS = 3;
 const MAX_ITEMS = 5;
 
 const store = globalThis as typeof globalThis & {
-  mockPromotionOptOuts?: Set<string>;
   mockPromotionSearch?: { day: string; startedAt: number; foundCount: number | null };
 };
 
 const dayKey = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" });
-
-function acceptsPromotions(customerId: string) {
-  return !store.mockPromotionOptOuts?.has(customerId);
-}
 
 function isOpen({ status }: StoredPromotion) {
   return ["PROPOSED", "SENT", "SEND_FAILED", "ACCEPTED"].includes(status);
@@ -74,13 +71,16 @@ function blockedReason(promotion: StoredPromotion): Promotion["blockedReason"] {
 }
 
 function toPromotion(promotion: StoredPromotion): Promotion {
-  const { id, customerId, sentAt, status, ...details } = promotion;
+  const { id, customerId, sentAt, status, reason, answer, note, sentWithReply } = promotion;
   const shop = listShops().find((other) => other.id === customerId);
   const items = promotion.items.map(priceItem);
-  const sent = shop?.messages.find((message) => message.id === `promotion-${id}`);
+  const sent = shop?.messages.find((message) => message.id === promotion.messageId);
   return {
-    ...details,
     id,
+    reason,
+    answer,
+    note,
+    sentWithReply,
     customerId,
     customerName: shop?.name ?? customerId,
     status,
@@ -261,7 +261,8 @@ export async function sendPromotion(id: string, expectedMessage: string): Promis
   const { message, blockedReason: blocked } = toPromotion(promotion);
   if (blocked || message !== expectedMessage) return false;
   const resent = promotion.status === "SEND_FAILED";
-  addPromotionMessage(promotion.customerId, id, message);
+  promotion.messageId = promotionMessageId(id);
+  addPromotionMessage(promotion.customerId, id, promotion.messageId, message);
   promotion.status = "SENT";
   promotion.sentAt = new Date().toISOString();
   promotion.note = `${resent ? "Dikirim ulang" : "Disetujui"} ${SALES_NAME}.`;

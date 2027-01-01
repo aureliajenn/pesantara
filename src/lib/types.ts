@@ -102,6 +102,8 @@ export type OrderCard = {
   // Choices and limits for the edit form.
   itemOptions: ItemOption[];
   maxOfferPercent: number;
+  // True when a discount from a promotion is used.
+  fromPromotion: boolean;
 };
 
 export type OrderEdit = {
@@ -150,7 +152,13 @@ export type OrderReply = {
   orderNumber?: string;
   body: string;
   orderTotal: number;
-  offers: { sku: string; itemName: string; text: string }[];
+  offers: {
+    sku: string;
+    itemName: string;
+    discountPercent: number;
+    reason: string;
+    text: string;
+  }[];
 };
 
 export type ProcessStep = {
@@ -202,7 +210,10 @@ export type AgentConversation = {
   unreadCount: number;
   messages: Message[];
   orders: AgentOrder[];
+  promotions: AgentPromotion[];
 };
+
+export type AgentPromotion = { id: string; status: "OPEN" | "ANSWERED" | "ENDED"; validUntil: string };
 
 export type OrderLine = {
   sku: string;
@@ -290,6 +301,8 @@ export type Promotion = {
   deliveryStatus: DeliveryStatus | null;
   answer: string | null;
   note: string | null;
+  // Sent inside the reply for an order, not as a message of its own.
+  sentWithReply: boolean;
   blockedReason: "OPTED_OUT" | "OUT_OF_STOCK" | null;
   steps: ProcessStep[];
 };

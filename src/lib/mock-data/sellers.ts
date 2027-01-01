@@ -19,7 +19,7 @@ const SELLERS: Seller[] = [
   { id: "rumah-resik", name: "Rumah Resik", goods: "Alat kebersihan", city: "Jakarta", color: "#1f6f78" },
 ];
 
-type View = { messages: Message[]; orders: AgentConversation["orders"]; discountPercent: number };
+type View = Pick<AgentConversation, "messages" | "orders" | "promotions" | "discountPercent">;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -55,7 +55,7 @@ const store = globalThis as typeof globalThis & { mockOtherSellers?: Record<stri
 function getView(shop: AgentShop, sellerId: string): View {
   if (sellerId === MAIN_SELLER_ID) return getAgentView(shop.id);
   const messages = (store.mockOtherSellers ??= seed())[`${shop.id}/${sellerId}`] ?? [];
-  return { messages, orders: [], discountPercent: 0 };
+  return { messages, orders: [], promotions: [], discountPercent: 0 };
 }
 
 function countUnread(messages: Message[]) {
@@ -99,9 +99,10 @@ export async function sendToSeller(
   sellerId: string,
   messageId: string,
   text: string,
+  promotionId?: string,
 ): Promise<void> {
   if (!SELLERS.some(({ id }) => id === sellerId)) throw new Error("Seller not found");
-  if (sellerId === MAIN_SELLER_ID) return receiveCustomerMessage(shop, messageId, text);
+  if (sellerId === MAIN_SELLER_ID) return receiveCustomerMessage(shop, messageId, text, promotionId);
   const messages = ((store.mockOtherSellers ??= seed())[`${shop.id}/${sellerId}`] ??= []);
   if (messages.some((message) => message.id === messageId)) return;
   messages.push({

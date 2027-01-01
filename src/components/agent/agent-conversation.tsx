@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { openSeller, sendMessage } from "@/app/agen/actions";
 import { AgentOrderCard } from "@/components/agent/agent-order-card";
+import { PromotionAnswers } from "@/components/agent/promotion-answers";
 import { SellerAvatar } from "@/components/agent/seller-avatar";
 import { ConversationHeader } from "@/components/chat/conversation-header";
 import { DaySeparator } from "@/components/chat/day-separator";
@@ -29,13 +30,18 @@ function messageItem(message: Message): TimelineItem {
 }
 
 export function AgentConversation({ conversation }: { conversation: AgentConversationData }) {
-  const { seller, messages, orders, unreadCount, shopName, discountPercent } = conversation;
+  const { seller, messages, orders, promotions, unreadCount, shopName, discountPercent } = conversation;
   const scrollRef = useRef<HTMLDivElement>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
   const [text, setText] = useState("");
   const [topic, setTopic] = useState<(typeof TOPICS)[number] | null>(null);
-  const outbox = useOutbox("CUSTOMER", messages, (message) =>
-    sendMessage({ sellerId: seller.id, messageId: message.id, text: message.text }),
+  const outbox = useOutbox<{ promotionId?: string }>("CUSTOMER", messages, (message) =>
+    sendMessage({
+      sellerId: seller.id,
+      messageId: message.id,
+      text: message.text,
+      promotionId: message.promotionId,
+    }),
   );
 
   const timeline = [
@@ -96,13 +102,21 @@ export function AgentConversation({ conversation }: { conversation: AgentConvers
                       discountPercent={discountPercent}
                     />
                   ) : (
-                    <MessageBubble
-                      key={item.id}
-                      message={item.message}
-                      viewer="CUSTOMER"
-                      otherName={seller.name}
-                      onRetry={() => outbox.retry(item.id)}
-                    />
+                    <Fragment key={item.id}>
+                      <MessageBubble
+                        message={item.message}
+                        viewer="CUSTOMER"
+                        otherName={seller.name}
+                        onRetry={() => outbox.retry(item.id)}
+                      />
+                      <PromotionAnswers
+                        promotion={promotions.find(({ id }) => id === item.message.promotionId)}
+                        answering={outbox.unsaved.some(
+                          ({ promotionId }) => promotionId === item.message.promotionId,
+                        )}
+                        onAnswer={(answer, promotionId) => outbox.send(answer, { promotionId })}
+                      />
+                    </Fragment>
                   ),
                 )}
               </div>
