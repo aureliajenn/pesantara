@@ -75,15 +75,23 @@ const DRAFTS: Record<string, Draft> = {
       { id: "2", sku: "BDC-SNJ-160", requested: 3, customerWords: "bedcover senja queen 3" },
     ],
   },
+  melur: {
+    lines: [{ id: "1", sku: "SPR-MWB-180", requested: 10, customerWords: "oke kirim 10" }],
+  },
 };
 
 const store = globalThis as typeof globalThis & {
+  mockAgentDrafts?: Record<string, Draft>;
   mockLockedStock?: Record<string, number>;
   mockEditedDrafts?: Record<string, Draft>;
 };
 
+function agentDraft(customerId: string): Draft | undefined {
+  return store.mockAgentDrafts?.[customerId] ?? DRAFTS[customerId];
+}
+
 function getDraft(customerId: string): Draft | undefined {
-  return store.mockEditedDrafts?.[customerId] ?? DRAFTS[customerId];
+  return store.mockEditedDrafts?.[customerId] ?? agentDraft(customerId);
 }
 
 function freeStock(sku: string) {
@@ -208,7 +216,7 @@ function suggestTerm(original: Draft, lines: DraftLine[]): Draft["termToRemember
 }
 
 function applyEdit(customerId: string, edit: OrderEdit): Draft | null {
-  const original = DRAFTS[customerId];
+  const original = agentDraft(customerId);
   const skus = edit.lines.map((line) => line.sku);
   const valid =
     original &&
@@ -277,4 +285,42 @@ export function buildOrderReply(card: OrderCard, shop: Shop): OrderReply {
       text: `Ada juga ${offer.itemName} dengan diskon ${offer.discountPercent}%, berlaku sampai ${formatDate(offer.validUntil)}.`,
     })),
   };
+}
+
+// Imitates the agent: reads a product, a size and an amount from the note and changes one line.
+export function redraftWithNote(customerId: string, note: string) {
+  const draft = getDraft(customerId);
+  if (!draft) return;
+  const wanted = note.toLowerCase().replace(/\b(bukan|jangan)\s+(yang\s+)?\S+/g, "");
+  const words: string[] = wanted.match(/[a-z]+/g) ?? [];
+  const amount = Number(wanted.match(/\b\d+\b/)?.[0]);
+  const score = (sku: string) =>
+    CATALOG[sku].name
+      .toLowerCase()
+      .split(" ")
+      .filter((word) => words.includes(word)).length;
+
+  const target = draft.lines.reduce((best, line) =>
+    score(line.sku) > score(best.sku) ? line : best,
+  );
+  const similarity = (sku: string) => {
+    const current = CATALOG[target.sku].name.split(" ");
+    return CATALOG[sku].name.split(" ").filter((word) => current.includes(word)).length;
+  };
+  const taken = draft.lines.filter((line) => line !== target).map((line) => line.sku);
+  const sku = Object.keys(CATALOG)
+    .filter((candidate) => !taken.includes(candidate))
+    .reduce((best, candidate) => {
+      const difference =
+        score(candidate) * 10 + similarity(candidate) - score(best) * 10 - similarity(best);
+      return difference > 0 ? candidate : best;
+    }, target.sku);
+
+  const lines = draft.lines.map((line): DraftLine => {
+    if (line !== target) return line;
+    const requested = amount >= 1 ? amount : (line.quantity ?? line.requested);
+    return { id: line.id, sku, requested, customerWords: line.customerWords };
+  });
+  (store.mockAgentDrafts ??= {})[customerId] = { ...draft, lines };
+  delete store.mockEditedDrafts?.[customerId];
 }
