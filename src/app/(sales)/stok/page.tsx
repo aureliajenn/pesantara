@@ -1,8 +1,17 @@
 import type { Metadata } from "next";
-import { EmptyState } from "@/components/ui/states";
+import { AutoRefresh } from "@/components/auto-refresh";
+import { StockView } from "@/components/stock/stock-view";
+import { listStock } from "@/lib/mock-data/stock";
+import { requireSalesUser } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Stok | Pesantara" };
 
-export default function StokPage() {
-  return <EmptyState title="Stok" description="Halaman ini sedang dibuat." />;
+export default async function StockPage() {
+  await requireSalesUser();
+  return (
+    <>
+      <StockView items={listStock()} />
+      <AutoRefresh />
+    </>
+  );
 }
