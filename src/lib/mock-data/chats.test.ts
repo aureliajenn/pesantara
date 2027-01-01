@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   approveChange,
   approveOrder,
+  changeOrder,
   changeShipping,
   getConversation,
   receiveCustomerMessage,
@@ -133,5 +134,12 @@ describe("perlindungan data", () => {
     expect((await send("Mawar biru king ada kak?")).status).toBe("WAITING_APPROVAL");
     await sendOwnReply(shop.id, "balasan", "Ada, Kak.");
     expect((await getConversation(shop.id))?.status).toBe("WAITING_APPROVAL");
+  });
+
+  it("pesanan tidak berubah kalau totalnya berbeda dari yang dilihat sales", async () => {
+    const orderNumber = await placeOrder(3);
+    const { total } = findOrder(orderNumber)!;
+    expect(await changeOrder(orderNumber, [{ sku: SKU, quantity: 2 }], total, false)).toBe(false);
+    expect(findOrder(orderNumber)?.lines[0].quantity).toBe(3);
   });
 });
