@@ -6,11 +6,11 @@ import {
   sendOrderReply,
 } from "./chats";
 import { changeConsent } from "./customers";
-import { getPromotions, sendPromotion } from "./promotion-flow";
+import { createPromotion, getPromotions, sendPromotion } from "./promotion-flow";
 import { changeItem, getItem } from "./stock";
 
-async function send(id: string, name: string, text: string) {
-  await receiveCustomerMessage({ id, name }, crypto.randomUUID(), text);
+async function send(id: string, name: string, text: string, promotionId?: string) {
+  await receiveCustomerMessage({ id, name }, crypto.randomUUID(), text, promotionId);
   vi.advanceTimersByTime(7000);
   return (await getConversation(id))!;
 }
@@ -63,5 +63,13 @@ describe("promosi", () => {
     expect(changeItem(sku, 0, price, { onHand, price })).toBe("SAVED");
     expect((await findPromotion(failed.id)).blockedReason).toBe("OUT_OF_STOCK");
     expect(await sendPromotion(failed.id, failed.message)).toBe(false);
+  });
+
+  it("tanpa diskon juga menjadi Dipakai", async () => {
+    const id = (await createPromotion("seruni", [{ sku: "SPR-MLB-180", discountPercent: 0 }]))!;
+    await sendPromotion(id, (await findPromotion(id)).message);
+    const { orderCard } = await send("seruni", "Toko Seruni", "Mau 5", id);
+    expect(await approveOrder("seruni", orderCard!.revision, false)).toBe(true);
+    expect((await findPromotion(id)).status).toBe("USED");
   });
 });

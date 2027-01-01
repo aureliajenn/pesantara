@@ -678,8 +678,7 @@ export async function approveOrder(
   }
 
   const order = createOrder(card, chat, SALES_NAME);
-  const discounted = card.lines.filter((line) => line.offerDiscount).map((line) => line.sku);
-  markPromotionsUsed(customerId, discounted, order.orderNumber);
+  markPromotionsUsed(customerId, card.lines.map(({ sku }) => sku), order.orderNumber);
   chat.status = "COMPLETED";
   chat.staleDrafts = [];
   chat.outcomes.push({
