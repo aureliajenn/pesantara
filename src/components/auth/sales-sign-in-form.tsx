@@ -13,7 +13,7 @@ export function SalesSignInForm() {
   return (
     <AuthForm
       submitLabel="Masuk"
-      nextPath="/chat"
+      nextPath="/beranda"
       onSubmit={() => signInAsSales({ email, password })}
     >
       <TextField

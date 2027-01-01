@@ -1,5 +1,6 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { PlusIcon } from "@/components/icons";
 import { PageHeader } from "@/components/layout/page-header";
@@ -18,7 +19,10 @@ const STATUSES: StockStatus[] = ["EMPTY", "OLD", "LOW", "SAFE"];
 
 export function StockView({ items }: { items: StockItem[] }) {
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState<StockStatus | "ALL">("ALL");
+  const params = useSearchParams();
+  const [status, setStatus] = useState<StockStatus | "ALL">(
+    () => STATUSES.find((value) => value === params.get("status")) ?? "ALL",
+  );
   const [adding, setAdding] = useState(false);
   const [changing, setChanging] = useState<StockItem | null>(null);
   const [notice, setNotice] = useState("");

@@ -7,7 +7,7 @@ import { getSalesUser } from "@/lib/session";
 export const metadata: Metadata = { title: "Masuk | Pesantara" };
 
 export default async function SalesSignInPage() {
-  if (await getSalesUser()) redirect("/chat");
+  if (await getSalesUser()) redirect("/beranda");
 
   return (
     <AuthScreen audience="sales" title="Masuk" description="Gunakan akun sales Anda.">
