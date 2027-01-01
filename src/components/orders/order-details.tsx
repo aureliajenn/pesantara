@@ -2,9 +2,14 @@
 
 import Link from "next/link";
 import { useState, useTransition } from "react";
-import { cancelApprovedOrder, updateShipping } from "@/app/(sales)/pesanan/actions";
+import {
+  cancelApprovedOrder,
+  previewApprovedOrder,
+  updateShipping,
+} from "@/app/(sales)/pesanan/actions";
 import { AmountRow } from "@/components/chat/amount-row";
 import { CHANNEL } from "@/components/chat/request-labels";
+import { OrderChange } from "@/components/orders/order-change";
 import { OrderStatusBadge } from "@/components/orders/order-status-badge";
 import { ShippingProgress } from "@/components/orders/shipping-progress";
 import { Alert } from "@/components/ui/alert";
@@ -14,7 +19,7 @@ import { Switch } from "@/components/ui/switch";
 import { TextField } from "@/components/ui/text-field";
 import { formatChatDay, formatClock, formatRupiah } from "@/lib/format";
 import { cancelledOrderMessage } from "@/lib/order-messages";
-import type { Order } from "@/lib/types";
+import type { ItemOption, Order } from "@/lib/types";
 
 const CANCEL_REASONS = ["Pelanggan batal lewat telepon", "Barang rusak"];
 
@@ -22,6 +27,7 @@ type OrderDetailsProps = { order: Order; onClose: () => void };
 
 export function OrderDetails({ order, onClose }: OrderDetailsProps) {
   const [cancelling, setCancelling] = useState(false);
+  const [itemOptions, setItemOptions] = useState<ItemOption[] | null>(null);
   const [reason, setReason] = useState("");
   const [notifyCustomer, setNotifyCustomer] = useState(true);
   const [problem, setProblem] = useState<"CHANGED" | "FAILED" | null>(null);
@@ -43,6 +49,25 @@ export function OrderDetails({ order, onClose }: OrderDetailsProps) {
 
   function move(status: "PREPARING" | "SHIPPED" | "RECEIVED") {
     run(() => updateShipping({ orderNumber, status }));
+  }
+
+  function startChange() {
+    run(async () => {
+      const preview = await previewApprovedOrder({ orderNumber, lines: order.lines });
+      if (preview) setItemOptions(preview.itemOptions);
+      return preview !== null;
+    });
+  }
+
+  if (itemOptions) {
+    return (
+      <OrderChange
+        order={order}
+        initialOptions={itemOptions}
+        onBack={() => setItemOptions(null)}
+        onClose={onClose}
+      />
+    );
   }
 
   const footer = cancelling ? (
@@ -71,6 +96,11 @@ export function OrderDetails({ order, onClose }: OrderDetailsProps) {
           }}
         >
           Batalkan pesanan
+        </Button>
+      )}
+      {preparing && (
+        <Button disabled={pending} onClick={startChange}>
+          Ubah pesanan
         </Button>
       )}
       <Link
@@ -110,7 +140,7 @@ export function OrderDetails({ order, onClose }: OrderDetailsProps) {
           <Alert tone="danger">
             {problem === "CHANGED"
               ? "Status pesanan sudah berubah. Periksa kembali."
-              : "Perubahan belum tersimpan. Coba lagi."}
+              : "Permintaan gagal. Periksa koneksi, lalu coba lagi."}
           </Alert>
         )}
         {cancelling ? (

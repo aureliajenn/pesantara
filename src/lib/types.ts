@@ -208,6 +208,7 @@ export type OrderLine = {
   itemName: string;
   quantity: number;
   unitPrice: number;
+  offerPercent: number;
   offerDiscount: number;
   // After the offer discount.
   amount: number;
@@ -242,4 +243,13 @@ export type ShopOrderSummary = {
   total: number;
   shopDiscountTotal: number;
   offerDiscountTotal: number;
+};
+
+export type OrderChangeLine = { sku: string; quantity: number };
+
+export type OrderChangePreview = {
+  // Counts the stock this order already holds as free.
+  itemOptions: ItemOption[];
+  // Null when there is not enough stock for the change.
+  order: Order | null;
 };

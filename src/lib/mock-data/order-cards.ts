@@ -1,5 +1,12 @@
 import { formatDate, formatRupiah } from "@/lib/format";
-import type { OrderCard, OrderCardLine, OrderEdit, OrderReply, StockWarning } from "@/lib/types";
+import type {
+  ItemOption,
+  OrderCard,
+  OrderCardLine,
+  OrderEdit,
+  OrderReply,
+  StockWarning,
+} from "@/lib/types";
 
 // Stands in for the server: stock, prices and discounts are calculated here, never in components.
 
@@ -199,11 +206,7 @@ function buildFromDraft(draft: Draft, shop: Shop, waitingShops: Shop[]): OrderCa
       offerPrice: CATALOG[sku].price - percentOf(CATALOG[sku].price, percent),
     })),
     termToRemember: draft.termToRemember ?? null,
-    itemOptions: Object.entries(CATALOG).map(([sku, { name }]) => ({
-      sku,
-      itemName: name,
-      freeStock: freeStock(sku),
-    })),
+    itemOptions: getItemOptions(),
     maxOfferPercent: MAX_OFFER_PERCENT,
   };
 }
@@ -326,6 +329,14 @@ export function findItem(note: string, currentSku?: string, taken: string[] = []
 export function getItem(sku: string) {
   const { name, price } = CATALOG[sku];
   return { name, price, freeStock: freeStock(sku) };
+}
+
+export function getItemOptions(): ItemOption[] {
+  return Object.entries(CATALOG).map(([sku, { name }]) => ({
+    sku,
+    itemName: name,
+    freeStock: freeStock(sku),
+  }));
 }
 
 export function getOrderLines(customerId: string) {
