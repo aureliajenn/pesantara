@@ -321,6 +321,10 @@ export function redraftWithNote(customerId: string, note: string) {
     const requested = amount >= 1 ? amount : (line.quantity ?? line.requested);
     return { id: line.id, sku, requested, customerWords: line.customerWords };
   });
-  (store.mockAgentDrafts ??= {})[customerId] = { ...draft, lines };
+  setOrderDraft(customerId, { ...draft, lines });
   delete store.mockEditedDrafts?.[customerId];
+}
+
+export function setOrderDraft(customerId: string, draft: Draft) {
+  (store.mockAgentDrafts ??= {})[customerId] = draft;
 }

@@ -6,6 +6,9 @@ import {
   redraftWithNote,
   saveOrderDraft,
 } from "@/lib/mock-data/order-cards";
+import { getQuestionCard, redoQuestionWithNote } from "@/lib/mock-data/question-cards";
+import { formatRupiah } from "@/lib/format";
+import { describeLines } from "@/lib/order-lines";
 import type {
   Channel,
   ChatSummary,
@@ -268,8 +271,12 @@ function otherWaitingShops(chat: StoredChat) {
 }
 
 function orderCardFor(chat: StoredChat) {
-  if (chat.status !== "WAITING_APPROVAL") return null;
+  if (chat.status !== "WAITING_APPROVAL" || getQuestionCard(chat.id)) return null;
   return buildOrderCard(chat, otherWaitingShops(chat));
+}
+
+function questionCardFor(chat: StoredChat) {
+  return chat.status === "WAITING_APPROVAL" ? getQuestionCard(chat.id) : null;
 }
 
 export async function getChats(): Promise<ChatSummary[]> {
@@ -289,6 +296,8 @@ export async function getChats(): Promise<ChatSummary[]> {
 export async function getConversation(customerId: string): Promise<Conversation | null> {
   const chat = findChat(customerId);
   if (!chat) return null;
+  // The seeded chat stays in progress until someone opens it.
+  if (chat.status === "PROCESSING" && chat.draftReadyAt === null) startAgent(chat);
   return {
     customerId: chat.id,
     customerName: chat.name,
@@ -298,6 +307,7 @@ export async function getConversation(customerId: string): Promise<Conversation 
     messages: [...chat.messages],
     staleDrafts: [...chat.staleDrafts],
     orderCard: orderCardFor(chat),
+    questionCard: questionCardFor(chat),
     orderOutcome: chat.orderOutcome,
     orderReply: chat.orderReply,
   };
@@ -374,17 +384,59 @@ export async function approveOrder(
   return true;
 }
 
-export async function rejectOrder(customerId: string, reason: string): Promise<void> {
+export async function rejectDraft(customerId: string, reason: string): Promise<void> {
   const chat = findChat(customerId);
-  const card = chat && orderCardFor(chat);
-  if (!card) return;
+  if (chat?.status !== "WAITING_APPROVAL") return;
+  const card = orderCardFor(chat);
   chat.status = "REJECTED";
   chat.staleDrafts = [];
   chat.orderOutcome = {
     status: "REJECTED",
     reason,
-    lines: card.lines.map(({ itemName, quantity }) => ({ itemName, quantity })),
-    total: card.total,
+    lines: card?.lines.map(({ itemName, quantity }) => ({ itemName, quantity })) ?? [],
+    total: card?.total ?? 0,
+    closedBy: SALES_NAME,
+    closedAt: new Date().toISOString(),
+  };
+}
+
+export async function sendOwnReply(
+  customerId: string,
+  messageId: string,
+  text: string,
+): Promise<void> {
+  const chat = findChat(customerId);
+  await addSalesReply(customerId, messageId, text);
+  // A reply written by sales replaces the drafted question.
+  if (chat && questionCardFor(chat)) waitForCustomer(chat);
+}
+
+export async function sendDraftedQuestion(
+  customerId: string,
+  messageId: string,
+  text: string,
+): Promise<void> {
+  const chat = findChat(customerId);
+  if (!chat) throw new Error("Chat not found");
+  if (chat.messages.some((message) => message.id === messageId)) return;
+  if (!questionCardFor(chat)) throw new Error("Question already handled");
+  await addSalesReply(customerId, messageId, text);
+  waitForCustomer(chat);
+}
+
+function waitForCustomer(chat: StoredChat) {
+  chat.status = "WAITING_CUSTOMER";
+  chat.staleDrafts = [];
+}
+
+export async function closeWaitingChat(customerId: string): Promise<void> {
+  const chat = findChat(customerId);
+  if (chat?.status !== "WAITING_CUSTOMER") return;
+  chat.status = "NO_REPLY";
+  chat.orderOutcome = {
+    status: "NO_REPLY",
+    lines: [],
+    total: 0,
     closedBy: SALES_NAME,
     closedAt: new Date().toISOString(),
   };
@@ -416,17 +468,22 @@ function startAgent(chat: StoredChat) {
   chat.draftReadyAt = Date.now() + AGENT_WORK_MS;
 }
 
-export async function redoOrderDraft(customerId: string, note: string): Promise<void> {
+export async function redoDraftWithNote(customerId: string, note: string): Promise<void> {
   const chat = findChat(customerId);
-  const card = chat && orderCardFor(chat);
-  if (!card) return;
+  if (!chat) return;
+  const order = orderCardFor(chat);
+  const question = questionCardFor(chat);
+  if (!order && !question) return;
   chat.staleDrafts.push({
     id: `${customerId}-stale-${chat.staleDrafts.length}`,
-    lines: card.lines.map(({ itemName, quantity }) => ({ itemName, quantity })),
-    total: card.total,
+    title: order ? "Draf pesanan" : "Draf pertanyaan",
+    content: order
+      ? `${describeLines(order.lines)}, ${formatRupiah(order.total)}`
+      : (question?.question ?? ""),
     reason: `Diminta ulang oleh ${SALES_NAME}. Catatan: “${note}”`,
   });
-  redraftWithNote(customerId, note);
+  if (order) redraftWithNote(customerId, note);
+  else redoQuestionWithNote(customerId, note);
   startAgent(chat);
 }
 
