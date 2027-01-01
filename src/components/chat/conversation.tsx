@@ -1,12 +1,16 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { openChat, sendApprovedReply, sendReply } from "@/app/(sales)/chat/actions";
 import { MessageBubble } from "@/components/chat/message-bubble";
 import { OrderCard } from "@/components/chat/order-card";
 import { OrderOutcome } from "@/components/chat/order-outcome";
 import { OrderReplyCard } from "@/components/chat/order-reply-card";
+import { FailedCard, ProcessingCard } from "@/components/chat/processing-card";
 import { ReplyBox } from "@/components/chat/reply-box";
+import { REQUEST_STATUS } from "@/components/chat/request-labels";
+import { StaleDraft } from "@/components/chat/stale-draft";
 import { EmptyState } from "@/components/ui/states";
 import { formatChatDay } from "@/lib/format";
 import type {
@@ -26,6 +30,7 @@ type Outgoing = Message & { orderReply?: { body: string; offerSkus: string[] } }
 
 // Space kept above a tall card so the latest messages stay visible.
 const CARD_TOP_GAP = 150;
+const PROCESSING_CHECK_MS = 3000;
 
 function messageItem(message: Message): TimelineItem {
   return { type: "message", id: message.id, at: message.createdAt, message };
@@ -44,7 +49,8 @@ function groupByDay(items: TimelineItem[]) {
 
 export function Conversation({ conversation }: { conversation: ConversationData }) {
   const { customerId, customerName, discountPercent, unreadCount } = conversation;
-  const { orderCard, orderOutcome } = conversation;
+  const { orderCard, orderOutcome, staleDrafts, status } = conversation;
+  const router = useRouter();
   const scrollRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const [outbox, setOutbox] = useState<Outgoing[]>([]);
@@ -68,13 +74,30 @@ export function Conversation({ conversation }: { conversation: ConversationData 
   timeline.push(...unsaved.map(messageItem));
   const orderReply = unsaved.some((message) => message.orderReply) ? null : conversation.orderReply;
   const draftReply = orderReply && editedReply;
-  const openCard = orderCard ? "order" : draftReply ? "draft" : orderReply ? "reply" : null;
+  const openCard =
+    status === "PROCESSING" || status === "FAILED"
+      ? status
+      : orderCard
+        ? "order"
+        : draftReply
+          ? "draft"
+          : orderReply
+            ? "reply"
+            : null;
   const previousCard = useRef(openCard);
   const failedCount = messages.filter((message) => message.deliveryStatus === "FAILED").length;
 
   useEffect(() => {
     if (unreadCount > 0) openChat(customerId).catch(() => {});
   }, [customerId, unreadCount]);
+
+  useEffect(() => {
+    if (status !== "PROCESSING") return;
+    const timer = setInterval(() => {
+      if (!document.hidden) router.refresh();
+    }, PROCESSING_CHECK_MS);
+    return () => clearInterval(timer);
+  }, [status, router]);
 
   useEffect(() => {
     const area = scrollRef.current;
@@ -88,8 +111,11 @@ export function Conversation({ conversation }: { conversation: ConversationData 
 
   useEffect(() => {
     if (previousCard.current === openCard) return;
+    const finishedProcessing = previousCard.current === "PROCESSING";
     previousCard.current = openCard;
-    if (openCard === "draft") return;
+    // Only move focus when the focused button disappeared with the previous card.
+    if (finishedProcessing || openCard === "draft") return;
+    if (document.activeElement !== document.body) return;
     const nextButton = cardRef.current?.querySelector<HTMLElement>("[data-autofocus]");
     (nextButton ?? scrollRef.current)?.focus({ preventScroll: true });
   }, [openCard]);
@@ -139,6 +165,9 @@ export function Conversation({ conversation }: { conversation: ConversationData 
 
   return (
     <>
+      <p role="status" className="sr-only">
+        {REQUEST_STATUS[status].text}
+      </p>
       <div
         ref={scrollRef}
         role="region"
@@ -169,14 +198,21 @@ export function Conversation({ conversation }: { conversation: ConversationData 
                 </div>
               ))}
             </div>
-            {orderCard && (
+            {(openCard === "PROCESSING" || openCard === "FAILED" || openCard === "order") && (
               <div ref={cardRef}>
-                <OrderCard
-                  card={orderCard}
-                  customerId={customerId}
-                  customerName={customerName}
-                  discountPercent={discountPercent}
-                />
+                {staleDrafts.map((draft) => (
+                  <StaleDraft key={draft.id} draft={draft} />
+                ))}
+                {openCard === "PROCESSING" && <ProcessingCard />}
+                {openCard === "FAILED" && <FailedCard customerId={customerId} />}
+                {orderCard && (
+                  <OrderCard
+                    card={orderCard}
+                    customerId={customerId}
+                    customerName={customerName}
+                    discountPercent={discountPercent}
+                  />
+                )}
               </div>
             )}
             {openCard === "reply" && orderReply && (
