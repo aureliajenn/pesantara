@@ -76,6 +76,10 @@
 }
 
 @layer base {
+  :root:has(dialog:modal) {
+    overflow: hidden;
+  }
+
   body {
     background: var(--color-background);
     color: var(--color-foreground);
