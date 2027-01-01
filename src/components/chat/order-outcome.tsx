@@ -1,7 +1,8 @@
+import Link from "next/link";
 import type { ComponentType } from "react";
 import { ProcessToggle } from "@/components/chat/process-toggle";
 import { REQUEST_LABEL } from "@/components/chat/request-labels";
-import { SHIPPING_STATUS } from "@/components/chat/shipping-status";
+import { SHIPPING_STATUS } from "@/components/orders/shipping-status";
 import { AnsweredIcon, CheckIcon, CloseIcon } from "@/components/icons";
 import { formatClock, formatRupiah } from "@/lib/format";
 import { describeLines } from "@/lib/order-lines";
@@ -65,7 +66,16 @@ export function OrderOutcome({
           <LabelIcon className="size-5" />
         </span>
         <div className="grid min-w-0 gap-0.5">
-          <p className="font-semibold">{title}</p>
+          {approved ? (
+            <Link
+              href={`/pesanan?nomor=${outcome.orderNumber}`}
+              className="inline-flex min-h-11 w-fit items-center rounded font-semibold text-link hover:underline focus-visible:outline-2 focus-visible:outline-primary lg:min-h-0"
+            >
+              {title}
+            </Link>
+          ) : (
+            <p className="font-semibold">{title}</p>
+          )}
           {outcome.lines.length > 0 ? (
             <>
               <p className="text-small text-foreground-soft">

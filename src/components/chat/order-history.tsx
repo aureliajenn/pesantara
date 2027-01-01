@@ -1,4 +1,5 @@
-import { SHIPPING_STATUS } from "@/components/chat/shipping-status";
+import Link from "next/link";
+import { SHIPPING_STATUS } from "@/components/orders/shipping-status";
 import { formatDate, formatRupiah } from "@/lib/format";
 import { describeLines } from "@/lib/order-lines";
 import type { PastOrder } from "@/lib/types";
@@ -15,7 +16,15 @@ export function OrderHistory({ orders }: { orders: PastOrder[] }) {
         return (
           <li key={order.orderNumber} className="grid gap-0.5 py-3 first:pt-0">
             <div className="flex items-baseline justify-between gap-3">
-              <h3 className="font-semibold">{order.orderNumber}</h3>
+              <h3>
+                <Link
+                  href={`/pesanan?nomor=${order.orderNumber}`}
+                  aria-label={`Lihat pesanan ${order.orderNumber}`}
+                  className="inline-flex min-h-11 items-center rounded font-semibold text-link hover:underline focus-visible:outline-2 focus-visible:outline-primary lg:min-h-0"
+                >
+                  {order.orderNumber}
+                </Link>
+              </h3>
               <time dateTime={order.orderedAt} className="shrink-0 text-small text-muted">
                 {formatDate(order.orderedAt)}
               </time>

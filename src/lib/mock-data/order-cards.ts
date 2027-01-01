@@ -83,6 +83,7 @@ const DRAFTS: Record<string, Draft> = {
 const store = globalThis as typeof globalThis & {
   mockAgentDrafts?: Record<string, Draft | null>;
   mockLockedStock?: Record<string, number>;
+  mockShippedStock?: Record<string, number>;
   mockEditedDrafts?: Record<string, Draft>;
 };
 
@@ -96,7 +97,17 @@ function getDraft(customerId: string): Draft | undefined {
 }
 
 function freeStock(sku: string) {
-  return CATALOG[sku].onHand - CATALOG[sku].locked - (store.mockLockedStock?.[sku] ?? 0);
+  const { onHand, locked } = CATALOG[sku];
+  const shipped = store.mockShippedStock?.[sku] ?? 0;
+  return onHand - shipped - locked - (store.mockLockedStock?.[sku] ?? 0);
+}
+
+// Shipping takes the amount out of the locked stock and out of the warehouse.
+export function shipStock(lines: { sku: string; quantity: number }[], direction: 1 | -1) {
+  const shipped = (store.mockShippedStock ??= {});
+  const moved = lines.map(({ sku, quantity }) => ({ sku, quantity: quantity * direction }));
+  for (const { sku, quantity } of moved) shipped[sku] = (shipped[sku] ?? 0) + quantity;
+  lockStock(moved.map(({ sku, quantity }) => ({ sku, quantity: -quantity })));
 }
 
 export function lockStock(lines: { sku: string; quantity: number }[]) {

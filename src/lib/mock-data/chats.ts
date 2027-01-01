@@ -8,22 +8,33 @@ import { buildAnswerCard, redoAnswerWithNote } from "@/lib/mock-data/answer-card
 import {
   buildOrderCard,
   buildOrderReply,
-  lockStock,
   previewOrderCard,
   redraftWithNote,
   saveOrderDraft,
 } from "@/lib/mock-data/order-cards";
-import { getPastOrders } from "@/lib/mock-data/order-history";
+import {
+  cancel,
+  createOrder,
+  findOrder,
+  listOrders,
+  listShopOrders,
+  moveOrder,
+  seedOrders,
+  summarizeShops,
+} from "@/lib/mock-data/orders";
 import { readFollowUp, readNewRequest } from "@/lib/mock-data/read-chat";
 import { getQuestionCard, redoQuestionWithNote } from "@/lib/mock-data/question-cards";
 import { formatRupiah } from "@/lib/format";
 import { describeLines } from "@/lib/order-lines";
+import { cancelledOrderMessage } from "@/lib/order-messages";
+import { SHIPPING_LABEL } from "@/lib/order-status";
 import type {
   AgentOrder,
   Channel,
   ChatSummary,
   Conversation,
   Message,
+  Order,
   OrderCard,
   OrderEdit,
   OrderOutcome,
@@ -32,6 +43,8 @@ import type {
   ProcessStep,
   RequestLabel,
   RequestStatus,
+  ShippingStatus,
+  ShopOrderSummary,
   StaleDraft,
 } from "@/lib/types";
 
@@ -52,7 +65,6 @@ type MockChat = {
 type StoredChat = Omit<MockChat, "messages"> & {
   messages: Message[];
   outcomes: OrderOutcome[];
-  orders: AgentOrder[];
   orderReply: OrderReply | null;
   staleDrafts: StaleDraft[];
   // When the imitated agent finishes its work.
@@ -376,7 +388,6 @@ function seed(): StoredChat[] {
       deliveryStatus: sender === "sales" ? "READ" : null,
     })),
     outcomes: outcomes[chat.id] ? [outcomes[chat.id]] : [],
-    orders: [],
     orderReply: null,
     staleDrafts: [],
     draftReadyAt: null,
@@ -390,11 +401,11 @@ function seed(): StoredChat[] {
 // Kept in server memory and shared by everyone until the server restarts.
 const store = globalThis as typeof globalThis & {
   mockChats?: StoredChat[];
-  mockOrderCount?: number;
   mockLearnedTerms?: { customerId: string; term: string; productName: string }[];
 };
 
 function getStore() {
+  seedOrders(CHATS, SALES_NAME);
   const chats = (store.mockChats ??= seed());
   for (const chat of chats) {
     if (chat.draftReadyAt === null || chat.draftReadyAt > Date.now()) continue;
@@ -432,10 +443,23 @@ function answerCardFor(chat: StoredChat) {
 }
 
 function pastOrdersFor(chat: StoredChat): PastOrder[] {
-  const approved = chat.outcomes.flatMap((outcome) =>
-    outcome.status === "APPROVED" ? [{ ...outcome, orderedAt: outcome.closedAt }] : [],
+  return listShopOrders(chat.id).map(
+    ({ orderNumber, lines, total, shippingStatus, orderedAt }) => ({
+      orderNumber,
+      lines: lines.map(({ itemName, quantity }) => ({ itemName, quantity })),
+      total,
+      shippingStatus,
+      orderedAt,
+    }),
   );
-  return [...approved.reverse(), ...getPastOrders(chat)];
+}
+
+// Shows the order as it is now, not as it was when sales approved it.
+function currentOutcome(outcome: OrderOutcome): OrderOutcome {
+  const order = outcome.status === "APPROVED" && findOrder(outcome.orderNumber);
+  if (!order) return outcome;
+  const { lines, total, shippingStatus } = order;
+  return { ...outcome, lines, total, shippingStatus } as OrderOutcome;
 }
 
 function logSales(chat: StoredChat, title: string, detail: string) {
@@ -490,7 +514,7 @@ export async function getConversation(customerId: string): Promise<Conversation 
     questionCard: questionCardFor(chat),
     answerCard: answerCardFor(chat),
     manualReason: isWaiting(chat, "MANUAL") ? chat.manualReason : null,
-    outcomes: [...chat.outcomes],
+    outcomes: chat.outcomes.map(currentOutcome),
     orderReply: chat.orderReply,
     steps: chat.steps.filter((step) => Date.parse(step.at) <= Date.now()),
     pastOrders: pastOrdersFor(chat),
@@ -559,38 +583,23 @@ export async function approveOrder(
     return false;
   }
 
-  lockStock(card.lines);
-  store.mockOrderCount = (store.mockOrderCount ?? 7) + 1;
+  const order = createOrder(card, chat, SALES_NAME);
   chat.status = "COMPLETED";
   chat.staleDrafts = [];
-  const orderNumber = `SO-${String(store.mockOrderCount).padStart(4, "0")}`;
-  const orderedAt = new Date().toISOString();
   chat.outcomes.push({
     label: chat.label,
     status: "APPROVED",
-    orderNumber,
-    shippingStatus: "PREPARING",
-    lines: card.lines.map(({ itemName, quantity }) => ({ itemName, quantity })),
-    total: card.total,
+    orderNumber: order.orderNumber,
+    shippingStatus: order.shippingStatus,
+    lines: order.lines,
+    total: order.total,
     closedBy: SALES_NAME,
-    closedAt: orderedAt,
+    closedAt: order.orderedAt,
   });
-  chat.orders.push({
-    orderNumber,
-    shippingStatus: "PREPARING",
-    lines: card.lines.map(({ itemName, quantity, amount, offerDiscount }) => ({
-      itemName,
-      quantity,
-      amount: amount - (offerDiscount?.amount ?? 0),
-    })),
-    discountAmount: card.discountAmount,
-    total: card.total,
-    orderedAt,
-  });
-  chat.orderReply = buildOrderReply(card, chat);
+  chat.orderReply = { ...buildOrderReply(card, chat), orderNumber: order.orderNumber };
   logSales(chat, "Disetujui sales", "Pesanan dibuat sesuai kartu yang disetujui.");
   logTool(chat, "lock_stock", 100, "Stok untuk pesanan ini sudah disisihkan.");
-  logTool(chat, "create_sales_order", 100, `${orderNumber} dibuat.`);
+  logTool(chat, "create_sales_order", 100, `${order.orderNumber} dibuat.`);
   if (rememberTerm && card.termToRemember) {
     (store.mockLearnedTerms ??= []).push({ customerId, ...card.termToRemember });
   }
@@ -744,7 +753,6 @@ function addChat(shop: { id: string; name: string }): StoredChat {
     unread: 0,
     messages: [],
     outcomes: [],
-    orders: [],
     orderReply: null,
     staleDrafts: [],
     draftReadyAt: null,
@@ -807,7 +815,55 @@ export function getAgentView(customerId: string) {
   });
   return {
     messages: messages.reverse(),
-    orders: [...chat.orders],
+    orders: listShopOrders(customerId)
+      .filter((order) => order.orderNumber.startsWith("SO-"))
+      .map(
+        ({ orderNumber, shippingStatus, lines, discountAmount, total, orderedAt }): AgentOrder => ({
+          orderNumber,
+          shippingStatus,
+          lines: lines.map(({ itemName, quantity, amount }) => ({ itemName, quantity, amount })),
+          discountAmount,
+          total,
+          orderedAt,
+        }),
+      ),
     discountPercent: chat.discount,
   };
+}
+
+export async function getOrders(): Promise<{ orders: Order[]; shops: ShopOrderSummary[] }> {
+  getStore();
+  return { orders: listOrders(), shops: summarizeShops() };
+}
+
+export async function changeShipping(
+  orderNumber: string,
+  status: ShippingStatus,
+): Promise<boolean> {
+  getStore();
+  const order = findOrder(orderNumber);
+  if (!order || !moveOrder(order, status)) return false;
+  const chat = findChat(order.customerId);
+  if (chat) {
+    logSales(chat, "Status pengiriman diubah", `${orderNumber}: ${SHIPPING_LABEL[status]}.`);
+  }
+  return true;
+}
+
+export async function cancelOrder(
+  orderNumber: string,
+  reason: string,
+  notifyCustomer: boolean,
+): Promise<boolean> {
+  getStore();
+  const order = findOrder(orderNumber);
+  if (!order || !cancel(order, reason)) return false;
+  const chat = findChat(order.customerId);
+  if (!chat) return true;
+  logSales(chat, "Pesanan dibatalkan", `${orderNumber}. Alasan: ${reason}`);
+  if (chat.orderReply?.orderNumber === orderNumber) chat.orderReply = null;
+  if (notifyCustomer) {
+    await addSalesReply(chat.id, `cancel-${orderNumber}`, cancelledOrderMessage(orderNumber));
+  }
+  return true;
 }
