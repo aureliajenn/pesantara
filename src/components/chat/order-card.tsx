@@ -2,9 +2,10 @@
 
 import { useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
+import { approve } from "@/app/(sales)/chat/actions";
 import { AmountRow } from "@/components/chat/amount-row";
 import { CardStatus } from "@/components/chat/card-status";
-import { OrderActions } from "@/components/chat/order-actions";
+import { DraftActions } from "@/components/chat/draft-actions";
 import { OrderEditForm } from "@/components/chat/order-edit-form";
 import { CheckIcon } from "@/components/icons";
 import { Alert } from "@/components/ui/alert";
@@ -177,12 +178,15 @@ export function OrderCard({ card, customerId, customerName, discountPercent }: O
           />
         )}
       </div>
-      <OrderActions
-        card={card}
+      <DraftActions
         customerId={customerId}
-        rememberTerm={rememberTerm}
+        primaryLabel={`Setujui pesanan, ${formatRupiah(card.total)}`}
+        primaryDisabled={card.lines.some((line) => line.quantity < 1)}
+        onPrimary={() => approve({ customerId, revision: card.revision, rememberTerm })}
+        editLabel="Ubah pesanan"
         editButtonRef={editButtonRef}
         onEdit={() => setEditing(true)}
+        notePlaceholder="Dia minta yang queen, bukan king"
       />
     </section>
   );
