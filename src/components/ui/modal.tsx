@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import { CloseIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 
@@ -35,6 +35,12 @@ export function Modal({
     if (!open && dialog.open) dialog.close();
   }, [open]);
 
+  // Closing before the dialog leaves the page returns focus to the button that opened it.
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current;
+    return () => dialog?.close();
+  }, []);
+
   return (
     <dialog
       ref={dialogRef}
@@ -45,7 +51,7 @@ export function Modal({
         onClose();
       }}
       onClose={(event) => {
-        if (open && event.target === event.currentTarget) onClose();
+        if (open && event.target === event.currentTarget && !event.currentTarget.open) onClose();
       }}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
