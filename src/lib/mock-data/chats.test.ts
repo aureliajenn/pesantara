@@ -125,3 +125,13 @@ describe("belum pasti pesan", () => {
     expect((await send("jadi ya kak, kirim")).orderCard?.lines[0].quantity).toBe(2);
   });
 });
+
+describe("perlindungan data", () => {
+  it("balasan yang dikirim ulang tidak menutup pertanyaan baru", async () => {
+    await send("Melati biru king ada kak?");
+    await sendOwnReply(shop.id, "balasan", "Ada, Kak.");
+    expect((await send("Mawar biru king ada kak?")).status).toBe("WAITING_APPROVAL");
+    await sendOwnReply(shop.id, "balasan", "Ada, Kak.");
+    expect((await getConversation(shop.id))?.status).toBe("WAITING_APPROVAL");
+  });
+});

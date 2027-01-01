@@ -779,6 +779,7 @@ export async function sendOwnReply(
   text: string,
 ): Promise<void> {
   const chat = findChat(customerId);
+  if (chat?.messages.some((message) => message.id === messageId)) return;
   await addSalesReply(customerId, messageId, text);
   // A reply written by sales replaces the draft, but never approves an order.
   if (chat?.status === "WAITING_APPROVAL" && !orderCardFor(chat) && !changeCardFor(chat)) {
