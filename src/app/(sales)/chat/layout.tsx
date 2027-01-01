@@ -5,8 +5,10 @@ import { ChatPanes } from "@/components/chat/chat-panes";
 import { ReloadButton } from "@/components/ui/reload-button";
 import { ErrorState, LoadingState } from "@/components/ui/states";
 import { getChats } from "@/lib/mock-data/chats";
+import { requireSalesUser } from "@/lib/session";
 
 async function ChatListLoader() {
+  await requireSalesUser();
   const chats = await getChats().catch(() => null);
   if (!chats) {
     return (

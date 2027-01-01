@@ -1,10 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { useSelectedLayoutSegment } from "next/navigation";
 import type { ReactNode } from "react";
+import { SignOutButton } from "@/components/auth/sign-out-button";
 import { Logo } from "@/components/brand/logo";
-import { LogOutIcon, StoreIcon } from "@/components/icons";
+import { StoreIcon } from "@/components/icons";
 
 type AgentPanesProps = { shopName: string; list: ReactNode; children: ReactNode };
 
@@ -25,13 +25,7 @@ export function AgentPanes({ shopName, list, children }: AgentPanesProps) {
         <footer className="mx-3 flex shrink-0 items-center gap-3 border-t border-border py-3 pl-1 lg:pl-3">
           <StoreIcon className="size-5 shrink-0 text-muted" />
           <p className="min-w-0 flex-1 truncate font-semibold">{shopName}</p>
-          <Link
-            href="/"
-            className="flex min-h-11 items-center gap-2 rounded-full px-3 font-medium hover:bg-background focus-visible:outline-2 focus-visible:outline-primary lg:min-h-9"
-          >
-            <LogOutIcon className="size-4 text-danger" />
-            Keluar
-          </Link>
+          <SignOutButton role="agent" />
         </footer>
       </aside>
       <main className={`min-h-0 min-w-0 flex-1 flex-col lg:flex ${chatOpen ? "flex" : "hidden"}`}>
