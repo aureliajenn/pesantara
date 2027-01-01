@@ -42,6 +42,8 @@ export type Conversation = {
   unreadCount: number;
   messages: Message[];
   orderCard: OrderCard | null;
+  orderOutcome: OrderOutcome | null;
+  orderReply: OrderReply | null;
 };
 
 export type StockWarning =
@@ -75,6 +77,8 @@ export type OrderCardOffer = {
 };
 
 export type OrderCard = {
+  // Approval is refused when the card no longer matches this value.
+  revision: string;
   lines: OrderCardLine[];
   note: string | null;
   subtotal: number;
@@ -82,4 +86,21 @@ export type OrderCard = {
   total: number;
   offers: OrderCardOffer[];
   termToRemember: { term: string; productName: string } | null;
+};
+
+export type ShippingStatus = "PREPARING" | "SHIPPED" | "RECEIVED" | "CANCELLED";
+
+export type OrderOutcome = {
+  lines: { itemName: string; quantity: number }[];
+  total: number;
+  closedBy: string;
+  closedAt: string;
+} & (
+  | { status: "APPROVED"; orderNumber: string; shippingStatus: ShippingStatus }
+  | { status: "REJECTED"; reason: string }
+);
+
+export type OrderReply = {
+  body: string;
+  offers: { sku: string; itemName: string; text: string }[];
 };
