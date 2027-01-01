@@ -52,6 +52,7 @@ export type StockWarning =
   | { type: "SHARED_STOCK"; customerName: string; quantity: number; remaining: number };
 
 export type OrderCardLine = {
+  id: string;
   sku: string;
   itemName: string;
   quantity: number;
@@ -60,7 +61,8 @@ export type OrderCardLine = {
   amount: number;
   offerDiscount: { percent: number; amount: number } | null;
   freeStock: number;
-  customerWords: string;
+  // Empty for items added by sales.
+  customerWords: string | null;
   learnedTerm: string | null;
   warnings: StockWarning[];
 };
@@ -86,6 +88,15 @@ export type OrderCard = {
   total: number;
   offers: OrderCardOffer[];
   termToRemember: { term: string; productName: string } | null;
+  // Choices and limits for the edit form.
+  itemOptions: { sku: string; itemName: string; freeStock: number }[];
+  maxOfferPercent: number;
+};
+
+export type OrderEdit = {
+  lines: { id: string; sku: string; quantity: number }[];
+  offers: { sku: string; percent: number }[];
+  note: string;
 };
 
 export type ShippingStatus = "PREPARING" | "SHIPPED" | "RECEIVED" | "CANCELLED";

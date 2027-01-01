@@ -1,9 +1,17 @@
-import { buildOrderCard, buildOrderReply, lockStock } from "@/lib/mock-data/order-cards";
+import {
+  buildOrderCard,
+  buildOrderReply,
+  lockStock,
+  previewOrderCard,
+  saveOrderDraft,
+} from "@/lib/mock-data/order-cards";
 import type {
   Channel,
   ChatSummary,
   Conversation,
   Message,
+  OrderCard,
+  OrderEdit,
   OrderOutcome,
   OrderReply,
   RequestLabel,
@@ -239,12 +247,15 @@ function findChat(customerId: string) {
   return getStore().find((chat) => chat.id === customerId);
 }
 
-function orderCardFor(chat: StoredChat) {
-  if (chat.status !== "WAITING_APPROVAL") return null;
-  const waitingShops = getStore().filter(
+function otherWaitingShops(chat: StoredChat) {
+  return getStore().filter(
     (other) => other.id !== chat.id && other.status === "WAITING_APPROVAL",
   );
-  return buildOrderCard(chat, waitingShops);
+}
+
+function orderCardFor(chat: StoredChat) {
+  if (chat.status !== "WAITING_APPROVAL") return null;
+  return buildOrderCard(chat, otherWaitingShops(chat));
 }
 
 export async function getChats(): Promise<ChatSummary[]> {
@@ -300,6 +311,20 @@ export async function addSalesReply(
     createdAt: new Date().toISOString(),
     deliveryStatus: "SENT",
   });
+}
+
+export async function previewOrderEdit(
+  customerId: string,
+  edit: OrderEdit,
+): Promise<OrderCard | null> {
+  const chat = findChat(customerId);
+  if (chat?.status !== "WAITING_APPROVAL") return null;
+  return previewOrderCard(chat, otherWaitingShops(chat), edit);
+}
+
+export async function saveOrderEdit(customerId: string, edit: OrderEdit): Promise<boolean> {
+  const chat = findChat(customerId);
+  return chat?.status === "WAITING_APPROVAL" && saveOrderDraft(customerId, edit);
 }
 
 export async function approveOrder(
