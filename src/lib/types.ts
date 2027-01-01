@@ -44,6 +44,7 @@ export type Conversation = {
   messages: Message[];
   staleDrafts: StaleDraft[];
   orderCard: OrderCard | null;
+  questionCard: QuestionCard | null;
   orderOutcome: OrderOutcome | null;
   orderReply: OrderReply | null;
 };
@@ -111,13 +112,19 @@ export type OrderOutcome = {
 } & (
   | { status: "APPROVED"; orderNumber: string; shippingStatus: ShippingStatus }
   | { status: "REJECTED"; reason: string }
+  | { status: "NO_REPLY" }
 );
 
 export type StaleDraft = {
   id: string;
-  lines: { itemName: string; quantity: number }[];
-  total: number;
+  title: string;
+  content: string;
   reason: string;
+};
+
+export type QuestionCard = {
+  unclear: string[];
+  question: string;
 };
 
 export type OrderReply = {

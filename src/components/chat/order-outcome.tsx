@@ -13,11 +13,30 @@ const SHIPPING: Record<ShippingStatus, Status> = {
   CANCELLED: { text: "Dibatalkan", Icon: CloseIcon, color: "text-foreground-soft" },
 };
 const REJECTED: Status = { text: "Ditolak", Icon: CloseIcon, color: "text-foreground-soft" };
+const NO_REPLY: Status = {
+  text: "Ditutup tanpa balasan",
+  Icon: CheckIcon,
+  color: "text-foreground-soft",
+};
+
+function describeOutcome(outcome: OrderOutcomeData): { title: string; verb: string; status: Status } {
+  switch (outcome.status) {
+    case "APPROVED":
+      return {
+        title: `Pesanan ${outcome.orderNumber}`,
+        verb: "Disetujui",
+        status: SHIPPING[outcome.shippingStatus],
+      };
+    case "REJECTED":
+      return { title: "Pesanan ditolak", verb: "Ditolak", status: REJECTED };
+    case "NO_REPLY":
+      return { title: "Chat ditutup", verb: "Ditutup", status: NO_REPLY };
+  }
+}
 
 export function OrderOutcome({ outcome }: { outcome: OrderOutcomeData }) {
   const approved = outcome.status === "APPROVED";
-  const title = approved ? `Pesanan ${outcome.orderNumber}` : "Pesanan ditolak";
-  const status = approved ? SHIPPING[outcome.shippingStatus] : REJECTED;
+  const { title, verb, status } = describeOutcome(outcome);
 
   return (
     <article
@@ -49,9 +68,9 @@ export function OrderOutcome({ outcome }: { outcome: OrderOutcomeData }) {
         </div>
       </div>
       <p className="px-3 py-1.5 text-small wrap-anywhere text-foreground-soft">
-        {approved ? "Disetujui" : "Ditolak"} oleh {outcome.closedBy},{" "}
+        {verb} oleh {outcome.closedBy},{" "}
         <time dateTime={outcome.closedAt}>{formatClock(outcome.closedAt)}</time>.
-        {!approved && ` Alasan: ${outcome.reason}`}
+        {outcome.status === "REJECTED" && ` Alasan: ${outcome.reason}`}
       </p>
     </article>
   );

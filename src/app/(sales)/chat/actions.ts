@@ -3,15 +3,17 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import {
-  addSalesReply,
   approveOrder,
+  closeWaitingChat,
   markChatRead,
   previewOrderEdit,
-  redoOrderDraft,
-  rejectOrder,
+  redoDraftWithNote,
+  rejectDraft,
   retryFailedChat,
   saveOrderEdit,
+  sendDraftedQuestion,
   sendOrderReply,
+  sendOwnReply,
   skipOrderReply,
 } from "@/lib/mock-data/chats";
 
@@ -65,7 +67,7 @@ export async function openChat(customerId: string) {
 
 export async function sendReply(input: z.input<typeof replySchema>) {
   const { customerId, messageId, text } = replySchema.parse(input);
-  await addSalesReply(customerId, messageId, text);
+  await sendOwnReply(customerId, messageId, text);
   revalidatePath("/", "layout");
 }
 
@@ -78,7 +80,7 @@ export async function approve(input: z.input<typeof approveSchema>) {
 
 export async function reject(input: z.input<typeof rejectSchema>) {
   const { customerId, reason } = rejectSchema.parse(input);
-  await rejectOrder(customerId, reason);
+  await rejectDraft(customerId, reason);
   revalidatePath("/", "layout");
 }
 
@@ -107,11 +109,22 @@ export async function saveEdit(input: z.input<typeof editSchema>) {
 
 export async function redoDraft(input: z.input<typeof redoSchema>) {
   const { customerId, note } = redoSchema.parse(input);
-  await redoOrderDraft(customerId, note);
+  await redoDraftWithNote(customerId, note);
   revalidatePath("/", "layout");
 }
 
 export async function retryProcessing(customerId: string) {
   await retryFailedChat(id.parse(customerId));
+  revalidatePath("/", "layout");
+}
+
+export async function sendQuestion(input: z.input<typeof replySchema>) {
+  const { customerId, messageId, text } = replySchema.parse(input);
+  await sendDraftedQuestion(customerId, messageId, text);
+  revalidatePath("/", "layout");
+}
+
+export async function closeChat(customerId: string) {
+  await closeWaitingChat(id.parse(customerId));
   revalidatePath("/", "layout");
 }
