@@ -1,6 +1,4 @@
-import type { ReactNode } from "react";
-import { TrashIcon } from "@/components/icons";
-import { Button } from "@/components/ui/button";
+import { RemoveButton } from "@/components/ui/remove-button";
 import { SelectField } from "@/components/ui/select-field";
 import { TextField } from "@/components/ui/text-field";
 import type { ItemOption } from "@/lib/types";
@@ -28,7 +26,6 @@ type OrderLineFieldsProps = {
   autoFocus: boolean;
   onChange: (values: Partial<OrderLineDraft>) => void;
   onRemove: () => void;
-  children?: ReactNode;
 };
 
 export function OrderLineFields({
@@ -39,44 +36,36 @@ export function OrderLineFields({
   autoFocus,
   onChange,
   onRemove,
-  children,
 }: OrderLineFieldsProps) {
   return (
-    <li className="grid grid-cols-1 gap-3 border-t border-border pt-4">
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 md:grid-cols-[minmax(0,1fr)_6.5rem_auto]">
-        <SelectField
-          label="Barang dan ukuran"
-          className="col-span-2 md:col-span-1"
-          autoFocus={autoFocus}
-          options={itemOptions.map((option) => ({
-            value: option.sku,
-            label: option.freeStock > 0 ? option.itemName : `${option.itemName} (habis)`,
-            disabled:
-              option.sku !== line.sku && (option.freeStock < 1 || usedSkus.includes(option.sku)),
-          }))}
-          value={line.sku}
-          onChange={(event) => onChange({ sku: event.target.value })}
-        />
-        <TextField
-          label="Jumlah"
-          inputMode="numeric"
-          autoComplete="off"
-          maxLength={6}
-          error={quantityError(line, itemOptions)}
-          value={line.quantity}
-          onChange={(event) => onChange({ quantity: event.target.value })}
-        />
-        <Button
-          variant="danger"
-          iconOnly
-          aria-label={`Hapus barang ${position}`}
-          className="mt-6.5 self-start"
-          onClick={onRemove}
-        >
-          <TrashIcon />
-        </Button>
-      </div>
-      {children}
-    </li>
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 md:grid-cols-[minmax(0,1fr)_6.5rem_auto]">
+      <SelectField
+        label="Barang dan ukuran"
+        className="col-span-2 md:col-span-1"
+        autoFocus={autoFocus}
+        options={itemOptions.map((option) => ({
+          value: option.sku,
+          label: option.freeStock > 0 ? option.itemName : `${option.itemName} (habis)`,
+          disabled:
+            option.sku !== line.sku && (option.freeStock < 1 || usedSkus.includes(option.sku)),
+        }))}
+        value={line.sku}
+        onChange={(event) => onChange({ sku: event.target.value })}
+      />
+      <TextField
+        label="Jumlah"
+        inputMode="numeric"
+        autoComplete="off"
+        maxLength={6}
+        error={quantityError(line, itemOptions)}
+        value={line.quantity}
+        onChange={(event) => onChange({ quantity: event.target.value })}
+      />
+      <RemoveButton
+        label={`Hapus barang ${position}`}
+        className="mt-6 self-start lg:min-h-9 lg:min-w-9"
+        onClick={onRemove}
+      />
+    </div>
   );
 }

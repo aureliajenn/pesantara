@@ -1,0 +1,120 @@
+/* Landing page motion. Every animation plays once. Without JavaScript, or when the visitor
+   turned motion off, nothing is hidden and everything is visible at once. */
+@keyframes motion-rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+@keyframes motion-slide {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+}
+@keyframes motion-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+@keyframes motion-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes motion-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes typing {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  10%,
+  90% {
+    opacity: 1;
+  }
+}
+@keyframes typing-dot {
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+[data-motion="rise"] {
+  --motion: motion-rise 0.45s;
+}
+[data-motion="slide"] {
+  --motion: motion-slide 0.4s;
+}
+[data-motion="pop"] {
+  --motion: motion-pop 0.4s;
+}
+[data-motion="grow"] {
+  --motion: motion-grow 0.35s;
+}
+[data-motion="fade"] {
+  --motion: motion-fade 0.45s;
+}
+
+@media screen and (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  [data-reveal="all"][data-state="waiting"] {
+    &[data-motion],
+    [data-motion] {
+      opacity: 0;
+    }
+  }
+  [data-reveal="all"][data-state="playing"] {
+    &[data-motion],
+    [data-motion] {
+      animation: var(--motion) cubic-bezier(0.2, 0.7, 0.3, 1) var(--delay, 0s) both;
+    }
+  }
+
+  /* Side by side: the whole row plays as one sequence. */
+  @media (min-width: 57.5625rem) {
+    [data-reveal="wide"][data-state="waiting"] [data-motion]:not([data-reveal]) {
+      opacity: 0;
+    }
+    [data-reveal="wide"][data-state="playing"] [data-motion]:not([data-reveal]) {
+      animation: var(--motion) cubic-bezier(0.2, 0.7, 0.3, 1) var(--delay, 0s) both;
+    }
+  }
+
+  /* Stacked: each part plays when the visitor reaches it. */
+  @media (max-width: 57.5615rem) {
+    [data-reveal="narrow"][data-state="waiting"] {
+      &[data-motion],
+      [data-motion] {
+        opacity: 0;
+      }
+    }
+    [data-reveal="narrow"][data-state="playing"] {
+      &[data-motion],
+      [data-motion] {
+        animation: var(--motion) cubic-bezier(0.2, 0.7, 0.3, 1) var(--delay-narrow, 0s) both;
+      }
+    }
+  }
+
+  [data-conversation-state="waiting"] [data-bubble] {
+    opacity: 0;
+  }
+  [data-conversation-state="playing"] [data-bubble],
+  [data-conversation-state="paused"] [data-bubble] {
+    animation: motion-rise 0.4s ease-out var(--delay) both;
+  }
+  [data-conversation-state="playing"] [data-typing],
+  [data-conversation-state="paused"] [data-typing] {
+    animation: typing var(--typing-for) linear var(--typing-at) both;
+  }
+  [data-typing] > * {
+    animation: typing-dot 1s ease-in-out infinite;
+  }
+  [data-conversation-state="paused"] :is([data-bubble], [data-typing], [data-typing] > *) {
+    animation-play-state: paused;
+  }
+}

@@ -30,7 +30,7 @@ export default function CustomersLayout({ children }: { children: React.ReactNod
       listLabel="Daftar pelanggan"
       action={<AddCustomer />}
       list={
-        <Suspense fallback={<LoadingState label="Memuat daftar toko…" className="px-4" />}>
+        <Suspense fallback={<LoadingState label="Memuat daftar toko…" className="px-4 pt-4" />}>
           <CustomerListLoader />
         </Suspense>
       }

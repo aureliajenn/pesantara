@@ -40,14 +40,14 @@ export const LogOutIcon = createIcon("M14 4H5v16h9M10 12h10M16 8l4 4-4 4");
 export const CloseIcon = createIcon("M6 6l12 12M18 6L6 18");
 export const PlusIcon = createIcon("M12 5v14M5 12h14");
 export const SearchIcon = createIcon("M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l4.5 4.5");
-export const EyeIcon = createIcon(
-  "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
-);
-export const EyeOffIcon = createIcon(
-  "M4 4l16 16M10 5.2A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-2.8 3.6M6.3 6.6A16.5 16.5 0 0 0 2 12s3.5 7 10 7a10 10 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2",
-);
 export const EditIcon = createIcon(
   "M4 20l1-4.5L16.5 4a2 2 0 0 1 3 0l.5.5a2 2 0 0 1 0 3L8.5 19 4 20zM14.5 6l3.5 3.5",
+);
+export const EyeIcon = createIcon(
+  "M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
+);
+export const EyeOffIcon = createIcon(
+  "M4 4l16 16M9.9 5.8a9 9 0 0 1 2.1-.3c6 0 9.5 6.5 9.5 6.5a17 17 0 0 1-2.9 3.6M6.5 7.3A16.5 16.5 0 0 0 2.5 12S6 18.5 12 18.5a9 9 0 0 0 4.7-1.3M9.9 9.9a3 3 0 0 0 4.2 4.2",
 );
 export const TrashIcon = createIcon("M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5");
 export const SendIcon = createIcon("M12 19V5M5.5 11.5L12 5l6.5 6.5");
@@ -70,3 +70,15 @@ export const QuestionIcon = createIcon(
   "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1.9-1.1 1.6M12 16.5v.1",
 );
 export const StoreIcon = createIcon("M4 9l1.5-5h13L20 9M4 9h16M5 9v11h14V9M10 20v-6h4v6");
+export const ChevronRightIcon = createIcon("M9 5l7 7-7 7");
+export const ReplyArrowIcon = createIcon("M9 7L4 12l5 5M4 12h11a5 5 0 0 1 5 5v1");
+export const ArrowUpRightIcon = createIcon("M7 17L17 7M9 7h8v8");
+export const CalendarIcon = createIcon("M4 6h16v14H4zM4 10h16M8 3v4M16 3v4");
+export const SortIcon = createIcon("M8 5v14M4.5 15.5L8 19l3.5-3.5M16 19V5M12.5 8.5L16 5l3.5 3.5");
+export const FilterIcon = createIcon("M4 7h16M7 12h10M10 17h4");
+export const TermIcon = createIcon("M4 5h16v11H10l-5 4v-4H4zM8 9h8M8 12h5");
+export const AccountIcon = createIcon(
+  "M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 3.5-6 8-6s8 2 8 6",
+);
+export const PlayIcon = createIcon("M8 5.5v13l10.5-6.5z");
+export const PauseIcon = createIcon("M8.5 6v12M15.5 6v12");

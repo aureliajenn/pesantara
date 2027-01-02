@@ -30,7 +30,8 @@ function messageItem(message: Message): TimelineItem {
 }
 
 export function AgentConversation({ conversation }: { conversation: AgentConversationData }) {
-  const { seller, messages, orders, promotions, unreadCount, shopName, discountPercent } = conversation;
+  const { seller, messages, orders, promotions, unreadCount, shopName, discountPercent } =
+    conversation;
   const scrollRef = useRef<HTMLDivElement>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
   const [text, setText] = useState("");
@@ -46,18 +47,18 @@ export function AgentConversation({ conversation }: { conversation: AgentConvers
 
   const timeline = [
     ...messages.map(messageItem),
-    ...orders.map(
-      (order): TimelineItem => ({
-        type: "order",
-        id: order.orderNumber,
-        at: order.orderedAt,
-        order,
-      }),
-    ),
+    ...orders.map((order): TimelineItem => ({
+      type: "order",
+      id: order.orderNumber,
+      at: order.orderedAt,
+      order,
+    })),
   ].sort((a, b) => a.at.localeCompare(b.at));
   timeline.push(...outbox.unsaved.map(messageItem));
   const itemCount = timeline.length;
-  const failedCount = outbox.unsaved.filter(({ deliveryStatus }) => deliveryStatus === "FAILED").length;
+  const failedCount = outbox.unsaved.filter(
+    ({ deliveryStatus }) => deliveryStatus === "FAILED",
+  ).length;
 
   useEffect(() => {
     if (unreadCount > 0) openSeller(seller.id).catch(() => {});
@@ -72,17 +73,17 @@ export function AgentConversation({ conversation }: { conversation: AgentConvers
     <>
       <ConversationHeader
         title={seller.name}
-        detail={`${seller.goods}, ${seller.city}`}
         leading={<SellerAvatar seller={seller} className="size-9" />}
         backHref="/agen"
         backLabel="Kembali ke daftar penjual"
+        className="bg-surface lg:min-h-16"
       />
       <div
         ref={scrollRef}
         role="region"
         aria-label="Isi chat"
         tabIndex={0}
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-background focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-26 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
       >
         {itemCount ? (
           <div
@@ -132,11 +133,11 @@ export function AgentConversation({ conversation }: { conversation: AgentConvers
           </div>
         )}
       </div>
-      <div className="shrink-0 border-t border-border bg-surface">
+      <div className="relative z-1 mx-auto -mt-29 w-full max-w-190 shrink-0">
         <div
           role="group"
           aria-label="Pilihan cepat"
-          className="mx-auto flex max-w-190 gap-2 overflow-x-auto px-3 pt-2 [scrollbar-width:none] lg:px-6"
+          className="flex gap-2 overflow-x-auto px-3 pt-1 pb-2 [scrollbar-width:none] lg:px-4"
         >
           {TOPICS.map((option) => (
             <Button
@@ -155,21 +156,19 @@ export function AgentConversation({ conversation }: { conversation: AgentConvers
             Status pesanan
           </Button>
         </div>
-        <div className="mx-auto max-w-190">
-          <ReplyBox
-            textRef={textRef}
-            label="Tulis pesan"
-            placeholder={topic?.placeholder}
-            text={text}
-            onTextChange={setText}
-            onSend={() => {
-              outbox.send(text.trim(), {});
-              setText("");
-              setTopic(null);
-            }}
-            className="border-t-0"
-          />
-        </div>
+        <ReplyBox
+          textRef={textRef}
+          label="Tulis pesan"
+          placeholder={topic?.placeholder}
+          text={text}
+          onTextChange={setText}
+          onSend={() => {
+            outbox.send(text.trim(), {});
+            setText("");
+            setTopic(null);
+          }}
+          className="mt-0!"
+        />
       </div>
     </>
   );

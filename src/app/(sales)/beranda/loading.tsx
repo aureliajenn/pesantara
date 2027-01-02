@@ -5,7 +5,7 @@ export default function HomeLoading() {
   return (
     <>
       <PageHeader title="Beranda" />
-      <LoadingState label="Memuat beranda…" className="px-4 lg:px-6" />
+      <LoadingState label="Memuat beranda…" className="px-4 pt-4 lg:px-6" />
     </>
   );
 }

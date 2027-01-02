@@ -3,19 +3,20 @@
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { PlusIcon } from "@/components/icons";
+import { useNotice } from "@/components/layout/notice";
+import { PageContent } from "@/components/layout/page-content";
 import { PageHeader } from "@/components/layout/page-header";
 import { AddProduct } from "@/components/stock/add-product";
 import { ChangeProduct } from "@/components/stock/change-product";
 import { STOCK_STATUS } from "@/components/stock/stock-status";
 import { StockTable } from "@/components/stock/stock-table";
-import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { FilterTabs } from "@/components/ui/filter-tabs";
 import { SearchField } from "@/components/ui/search-field";
 import { EmptyState } from "@/components/ui/states";
 import type { StockItem, StockStatus } from "@/lib/types";
 
-const STATUSES: StockStatus[] = ["EMPTY", "OLD", "LOW", "SAFE"];
+const STATUSES: StockStatus[] = ["SAFE", "LOW", "EMPTY", "OLD"];
 
 export function StockView({ items }: { items: StockItem[] }) {
   const [search, setSearch] = useState("");
@@ -25,7 +26,7 @@ export function StockView({ items }: { items: StockItem[] }) {
   );
   const [adding, setAdding] = useState(false);
   const [changing, setChanging] = useState<StockItem | null>(null);
-  const [notice, setNotice] = useState("");
+  const { showNotice, hideNotice } = useNotice();
 
   const words = search.trim().toLowerCase().split(/\s+/);
   const matches = items.filter(({ sku, name }) =>
@@ -39,7 +40,7 @@ export function StockView({ items }: { items: StockItem[] }) {
   }
 
   function finish(message: string) {
-    setNotice(message);
+    showNotice(message);
     close();
   }
 
@@ -53,7 +54,7 @@ export function StockView({ items }: { items: StockItem[] }) {
             variant="primary"
             leadingIcon={<PlusIcon />}
             onClick={() => {
-              setNotice("");
+              hideNotice();
               setAdding(true);
             }}
           >
@@ -67,26 +68,29 @@ export function StockView({ items }: { items: StockItem[] }) {
           description="Tambahkan produk pertama beserta jumlah dan harganya."
         />
       ) : (
-        <div className="grid grid-cols-1 gap-4 px-4 pb-6 lg:px-6">
-          {notice && <Alert tone="success">{notice}</Alert>}
-          <SearchField
-            label="Cari SKU atau nama barang"
-            value={search}
-            onValueChange={setSearch}
-          />
-          <FilterTabs
-            label="Saring status"
-            options={[
-              { value: "ALL", label: "Semua", count: matches.length },
-              ...STATUSES.map((value) => ({
-                value,
-                label: STOCK_STATUS[value].text,
-                count: matches.filter((item) => item.status === value).length,
-              })),
-            ]}
-            value={status}
-            onValueChange={setStatus}
-          />
+        <PageContent>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <SearchField
+              label="Cari SKU atau nama barang"
+              value={search}
+              onValueChange={setSearch}
+              className="grow md:max-w-95"
+            />
+            <FilterTabs
+              variant="chips"
+              label="Saring status"
+              options={[
+                { value: "ALL", label: "Semua", count: matches.length },
+                ...STATUSES.map((value) => ({
+                  value,
+                  label: STOCK_STATUS[value].text,
+                  count: matches.filter((item) => item.status === value).length,
+                })),
+              ]}
+              value={status}
+              onValueChange={setStatus}
+            />
+          </div>
           <p role="status" className="sr-only">
             {visible.length} barang ditampilkan
           </p>
@@ -94,7 +98,7 @@ export function StockView({ items }: { items: StockItem[] }) {
             <StockTable
               items={visible}
               onChange={(item) => {
-                setNotice("");
+                hideNotice();
                 setChanging(item);
               }}
             />
@@ -114,7 +118,7 @@ export function StockView({ items }: { items: StockItem[] }) {
               }
             />
           )}
-        </div>
+        </PageContent>
       )}
       {adding && <AddProduct items={items} onSaved={finish} onClose={close} />}
       {changing && <ChangeProduct item={changing} onSaved={finish} onClose={close} />}

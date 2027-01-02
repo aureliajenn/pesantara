@@ -5,7 +5,9 @@ import {
   changeOrder,
   changeShipping,
   getConversation,
+  previewOrderEdit,
   receiveCustomerMessage,
+  saveOrderEdit,
   sendOwnReply,
 } from "./chats";
 import { findOrder } from "./orders";
@@ -36,6 +38,20 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
+});
+
+describe("ubah draf lalu langsung setujui", () => {
+  it("menyetujui isi yang tampil di pratinjau, bukan draf lama", async () => {
+    const { orderCard } = await send("sprei laut biru queen 3");
+    const [line] = orderCard!.lines;
+    const edit = { lines: [{ id: line.id, sku: SKU, quantity: 2 }], offers: [], note: "Kirim besok" };
+    const preview = await previewOrderEdit(shop.id, edit);
+    expect(await saveOrderEdit(shop.id, edit)).toBe(true);
+    expect(await approveOrder(shop.id, orderCard!.revision, false)).toBe(false);
+    expect(await approveOrder(shop.id, preview!.revision, false)).toBe(true);
+    const outcome = (await getConversation(shop.id))!.outcomes.at(-1)!;
+    expect(outcome.status === "APPROVED" && outcome.lines[0].quantity).toBe(2);
+  });
 });
 
 describe("permintaan untuk pesanan yang sudah disetujui", () => {

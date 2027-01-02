@@ -3,9 +3,11 @@
 import { useId, useState, useTransition, type FormEvent } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { InfoRows } from "@/components/ui/info-rows";
 import { Modal } from "@/components/ui/modal";
+import { PhoneField } from "@/components/ui/phone-field";
 import { TextField } from "@/components/ui/text-field";
-import { isMobilePhone, normalizePhone } from "@/lib/phone";
+import { formatPhone, isMobilePhone, normalizePhone } from "@/lib/phone";
 
 const MIN_PASSWORD = 8;
 // Without letters and digits that look alike.
@@ -19,6 +21,7 @@ export function makePassword() {
   return `${letters.slice(0, 4)}-${letters.slice(4)}`;
 }
 
+type AccountProblem = { error: string; field?: "name" | "phone" };
 type AccountDetails = { name: string; phone: string; password: string };
 
 type AccountFormProps = {
@@ -26,61 +29,61 @@ type AccountFormProps = {
   submitLabel: string;
   // Left out for a new shop: sales fills in its name.
   shopName?: string;
-  // Left out when the shop has no account yet.
-  phone?: string;
+  initialPhone?: string;
   initialPassword: string;
-  onSubmit: (details: AccountDetails) => Promise<{ error: string } | { customerId: string }>;
-  onClose: (customerId: string | null) => void;
+  onSubmit: (details: AccountDetails) => Promise<AccountProblem | { customerId: string }>;
+  // "notice" confirms what was done.
+  onClose: (customerId: string | null, notice?: string) => void;
 };
 
 export function AccountForm({
   title,
   submitLabel,
   shopName,
-  phone,
+  initialPhone,
   initialPassword,
   onSubmit,
   onClose,
 }: AccountFormProps) {
   const [name, setName] = useState(shopName ?? "");
-  const [phoneText, setPhoneText] = useState(phone ?? "");
+  const [phoneText, setPhoneText] = useState(formatPhone(initialPhone ?? ""));
   const [password, setPassword] = useState(initialPassword);
-  const [error, setError] = useState("");
+  const [problem, setProblem] = useState<AccountProblem | null>(null);
   const [savedId, setSavedId] = useState<string | null>(null);
-  const [copied, setCopied] = useState<"YES" | "FAILED" | null>(null);
+  const [copyFailed, setCopyFailed] = useState(false);
   const [saving, startSaving] = useTransition();
   const formId = useId();
 
   const phoneNumber = normalizePhone(phoneText);
-  const phoneError =
-    phoneNumber.length > 9 && !isMobilePhone(phoneNumber)
-      ? "Tulis nomor HP yang diawali 08."
-      : undefined;
   const passwordError =
-    password.length < MIN_PASSWORD ? `Minimal ${MIN_PASSWORD} karakter.` : undefined;
+    password.length < MIN_PASSWORD ? `Paling sedikit ${MIN_PASSWORD} karakter.` : undefined;
   const valid = name.trim() !== "" && isMobilePhone(phoneNumber) && !passwordError;
 
   function save(event: FormEvent) {
     event.preventDefault();
     if (!valid) return;
-    setError("");
+    setProblem(null);
     startSaving(async () => {
       try {
         const result = await onSubmit({ name, phone: phoneText, password });
-        if ("error" in result) setError(result.error);
+        if ("error" in result) setProblem(result);
         else setSavedId(result.customerId);
       } catch {
-        setError("Belum tersimpan. Periksa koneksi, lalu coba lagi.");
+        setProblem({ error: "Belum tersimpan. Periksa koneksi, lalu coba lagi." });
       }
     });
   }
 
+  const shop = name.trim();
+
   async function copy() {
     try {
-      await navigator.clipboard.writeText(`Nomor HP: ${phoneNumber}\nKata sandi: ${password}`);
-      setCopied("YES");
+      await navigator.clipboard.writeText(
+        `Nomor HP: ${formatPhone(phoneNumber)}\nKata sandi: ${password}`,
+      );
+      onClose(savedId, `Info masuk ${shop} disalin.`);
     } catch {
-      setCopied("FAILED");
+      setCopyFailed(true);
     }
   }
 
@@ -90,34 +93,28 @@ export function AccountForm({
         open
         onClose={() => onClose(savedId)}
         title="Akun siap dipakai"
-        description={name}
         footer={
           <>
-            <Button onClick={copy}>Salin info masuk</Button>
-            <Button variant="primary" onClick={() => onClose(savedId)}>
-              Selesai
+            <Button onClick={() => onClose(savedId)}>Tutup</Button>
+            <Button variant="primary" onClick={copy}>
+              Salin info masuk
             </Button>
           </>
         }
       >
-        <div className="grid gap-4">
-          <Alert tone="warning">
-            Kata sandi ini hanya tampil sekali. Salin sebelum jendela ini ditutup.
-          </Alert>
-          <dl className="grid gap-3 rounded-xl bg-background p-4">
-            {[
-              { label: "Nomor HP", value: phoneNumber },
+        <div className="grid grid-cols-1 gap-5">
+          {copyFailed && (
+            <Alert tone="danger">Belum bisa menyalin. Pilih teksnya, lalu salin sendiri.</Alert>
+          )}
+          <InfoRows
+            rows={[
+              { label: "Toko", value: shop },
+              { label: "Nomor HP", value: formatPhone(phoneNumber) },
               { label: "Kata sandi", value: password },
-            ].map(({ label, value }) => (
-              <div key={label} className="grid grid-cols-[7rem_minmax(0,1fr)] gap-3">
-                <dt className="text-muted">{label}</dt>
-                <dd className="font-semibold wrap-anywhere select-all">{value}</dd>
-              </div>
-            ))}
-          </dl>
-          <p role="status" className="min-h-5 text-small text-muted">
-            {copied === "YES" && "Info masuk sudah disalin."}
-            {copied === "FAILED" && "Belum bisa menyalin. Pilih teksnya, lalu salin sendiri."}
+            ]}
+          />
+          <p className="text-foreground-soft">
+            Kirim info ini ke toko. Kata sandi tidak ditampilkan lagi setelah pop-up ditutup.
           </p>
         </div>
       </Modal>
@@ -129,7 +126,6 @@ export function AccountForm({
       open
       onClose={() => onClose(null)}
       title={title}
-      description={shopName}
       footer={
         <>
           <Button disabled={saving} onClick={() => onClose(null)}>
@@ -142,49 +138,51 @@ export function AccountForm({
       }
     >
       <form id={formId} onSubmit={save} aria-label={title} className="grid gap-5">
-        {error && <Alert tone="danger">{error}</Alert>}
-        {shopName === undefined && (
+        {problem && !problem.field && <Alert tone="danger">{problem.error}</Alert>}
+        {shopName !== undefined ? (
+          <p className="text-emphasis font-semibold">{shopName}</p>
+        ) : (
           <TextField
             label="Nama toko"
             placeholder="Toko Sakura"
             autoComplete="off"
             maxLength={80}
+            error={problem?.field === "name" ? problem.error : undefined}
             value={name}
-            onChange={(event) => setName(event.target.value)}
+            onChange={(event) => {
+              setProblem(null);
+              setName(event.target.value);
+            }}
           />
         )}
-        {phone === undefined ? (
-          <TextField
-            label="Nomor HP"
-            type="tel"
-            inputMode="tel"
-            placeholder="0812-0000-0010"
-            autoComplete="off"
-            maxLength={30}
-            error={phoneError}
-            value={phoneText}
-            onChange={(event) => setPhoneText(event.target.value)}
-          />
-        ) : (
-          <p>
-            Nomor HP <span className="font-semibold">{phone}</span>
-          </p>
-        )}
-        <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3">
-          <TextField
-            label="Kata sandi"
-            autoComplete="off"
-            autoCapitalize="none"
-            spellCheck={false}
-            maxLength={200}
-            error={passwordError}
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-          />
-          <Button className="mt-6.5 self-start" onClick={() => setPassword(makePassword())}>
-            Buat acak
-          </Button>
-        </div>
+        <PhoneField
+          error={problem?.field === "phone" ? problem.error : undefined}
+          value={phoneText}
+          onValueChange={(value) => {
+            setProblem(null);
+            setPhoneText(value);
+          }}
+        />
+        <TextField
+          label="Kata sandi"
+          autoComplete="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          maxLength={200}
+          error={passwordError}
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+          action={
+            <Button
+              variant="ghost"
+              aria-label="Buat kata sandi acak"
+              className="px-3! lg:min-h-7!"
+              onClick={() => setPassword(makePassword())}
+            >
+              Acak
+            </Button>
+          }
+        />
       </form>
     </Modal>
   );

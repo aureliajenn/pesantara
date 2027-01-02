@@ -8,6 +8,7 @@ import { DraftActions } from "@/components/chat/draft-actions";
 import { FactList } from "@/components/chat/fact-list";
 import { ProcessToggle } from "@/components/chat/process-toggle";
 import { CheckIcon, ClockIcon } from "@/components/icons";
+import { useNotice } from "@/components/layout/notice";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import type { QuestionCard as QuestionCardData } from "@/lib/types";
@@ -59,6 +60,7 @@ export function QuestionCard({ card, customerId, onSend, onEdit }: QuestionCardP
 }
 
 export function WaitingCard({ customerId }: { customerId: string }) {
+  const { showNotice } = useNotice();
   const [pending, startTransition] = useTransition();
   const [failed, setFailed] = useState(false);
 
@@ -67,6 +69,7 @@ export function WaitingCard({ customerId }: { customerId: string }) {
     startTransition(async () => {
       try {
         await closeChat(customerId);
+        showNotice("Chat ditutup.");
       } catch {
         setFailed(true);
       }

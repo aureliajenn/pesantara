@@ -22,6 +22,8 @@ const order: Order = {
   cancelReason: null,
   orderedAt: "2026-12-31T17:05:00Z",
   approvedBy: "Rani",
+  replyStatus: "SENT",
+  steps: [],
 };
 
 describe("ordersToCsv", () => {

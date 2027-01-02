@@ -36,7 +36,7 @@ export function AuthForm({ submitLabel, nextPath, onSubmit, children }: AuthForm
     <form onSubmit={submit} noValidate className="grid gap-4">
       {children}
       {error && <Alert tone="danger">{error}</Alert>}
-      <Button type="submit" variant="primary" loading={pending} className="min-h-12 lg:min-h-11">
+      <Button type="submit" variant="primary" size="lg" loading={pending}>
         {submitLabel}
       </Button>
     </form>

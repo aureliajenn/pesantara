@@ -3,11 +3,12 @@ import {
   CheckIcon,
   ClockIcon,
   CloseIcon,
+  DoubleCheckIcon,
   ErrorIcon,
   OrderIcon,
   ReviewIcon,
-  SendIcon,
 } from "@/components/icons";
+import { StatusText } from "@/components/ui/status-text";
 import type { PromotionStatus } from "@/lib/types";
 
 type Details = { text: string; Icon: ComponentType<{ className?: string }>; color: string };
@@ -15,7 +16,7 @@ type Details = { text: string; Icon: ComponentType<{ className?: string }>; colo
 const PROMOTION_STATUS: Record<PromotionStatus, Details> = {
   PROPOSED: { text: "Usulan", Icon: ReviewIcon, color: "text-link" },
   REJECTED_BY_SALES: { text: "Ditolak sales", Icon: CloseIcon, color: "text-foreground-soft" },
-  SENT: { text: "Terkirim", Icon: SendIcon, color: "text-success" },
+  SENT: { text: "Terkirim", Icon: DoubleCheckIcon, color: "text-success" },
   SEND_FAILED: { text: "Gagal dikirim", Icon: ErrorIcon, color: "text-danger" },
   ACCEPTED: { text: "Diterima pelanggan", Icon: CheckIcon, color: "text-success" },
   DECLINED: { text: "Ditolak pelanggan", Icon: CloseIcon, color: "text-foreground-soft" },
@@ -24,11 +25,12 @@ const PROMOTION_STATUS: Record<PromotionStatus, Details> = {
 };
 
 export function PromotionStatusText({ status }: { status: PromotionStatus }) {
-  const { text, Icon, color } = PROMOTION_STATUS[status];
+  return <StatusText {...PROMOTION_STATUS[status]} />;
+}
+
+// For the top bar of a pop-up.
+export function PromotionStatusPill({ status }: { status: PromotionStatus }) {
   return (
-    <span className={`flex items-center gap-1.5 font-medium ${color}`}>
-      <Icon className="size-4 shrink-0" />
-      {text}
-    </span>
+    <StatusText {...PROMOTION_STATUS[status]} color="text-foreground" background="bg-menu-hover" />
   );
 }

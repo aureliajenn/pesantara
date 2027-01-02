@@ -3,17 +3,14 @@
 import { useEffect, useId, useRef, useState, useTransition, type FormEvent } from "react";
 import { changeApprovedOrder, previewApprovedOrder } from "@/app/(sales)/pesanan/actions";
 import { AmountRow } from "@/components/chat/amount-row";
-import { PlusIcon } from "@/components/icons";
-import {
-  OrderLineFields,
-  quantityError,
-  toNumber,
-  type OrderLineDraft,
-} from "@/components/orders/order-line-fields";
+import { useNotice } from "@/components/layout/notice";
+import { NotifyCustomer } from "@/components/orders/notify-customer";
+import { toNumber } from "@/components/orders/order-line-fields";
+import { OrderPopup, OrderSection } from "@/components/orders/order-popup";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Modal } from "@/components/ui/modal";
-import { Switch } from "@/components/ui/switch";
+import { SelectField } from "@/components/ui/select-field";
+import { TextField } from "@/components/ui/text-field";
 import { formatRupiah } from "@/lib/format";
 import { changedOrderMessage } from "@/lib/order-messages";
 import type { ItemOption, Order, OrderChangeLine } from "@/lib/types";
@@ -26,6 +23,16 @@ const PROBLEMS = {
   STOCK: "Stok berubah. Periksa kembali barang dan jumlahnya.",
   SAVE: "Perubahan belum tersimpan. Coba lagi.",
 };
+
+// The amount stays as text so the field can be empty while typing. 0 takes the item out.
+type LineDraft = { sku: string; quantity: string; added?: boolean };
+
+function lineError({ sku, quantity }: LineDraft, itemOptions: ItemOption[]) {
+  const value = toNumber(quantity);
+  if (!(value >= 0)) return "Isi angka bulat.";
+  const freeStock = itemOptions.find((option) => option.sku === sku)?.freeStock ?? 0;
+  if (value > freeStock) return `Tersedia ${freeStock} buah.`;
+}
 
 type OrderChangeProps = {
   order: Order;
@@ -43,8 +50,9 @@ function signature(lines: OrderChangeLine[]) {
 
 export function OrderChange({ order, initialOptions, onBack, onClose }: OrderChangeProps) {
   const { orderNumber } = order;
-  const [lines, setLines] = useState<OrderLineDraft[]>(() =>
-    order.lines.map(({ sku, quantity }) => ({ id: sku, sku, quantity: String(quantity) })),
+  const { showNotice } = useNotice();
+  const [lines, setLines] = useState<LineDraft[]>(() =>
+    order.lines.map(({ sku, quantity }) => ({ sku, quantity: String(quantity) })),
   );
   const [itemOptions, setItemOptions] = useState(initialOptions);
   const [preview, setPreview] = useState<Order | null>(order);
@@ -54,23 +62,20 @@ export function OrderChange({ order, initialOptions, onBack, onClose }: OrderCha
   const [saving, startSaving] = useTransition();
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const latestRequest = useRef(0);
-  const addedCount = useRef(0);
-  const addButtonRef = useRef<HTMLButtonElement>(null);
   const formId = useId();
 
   useEffect(() => () => clearTimeout(timer.current), []);
 
-  const usedSkus = lines.map((line) => line.sku);
-  const nextItem = itemOptions.find(
-    (option) => option.freeStock > 0 && !usedSkus.includes(option.sku),
-  );
-
-  function toChange(drafts: OrderLineDraft[]): OrderChangeLine[] | null {
-    if (!drafts.length || drafts.some((line) => quantityError(line, itemOptions))) return null;
-    return drafts.map(({ sku, quantity }) => ({ sku, quantity: toNumber(quantity) }));
+  function toChange(drafts: LineDraft[]): OrderChangeLine[] | null {
+    if (drafts.some((line) => lineError(line, itemOptions))) return null;
+    const kept = drafts
+      .map(({ sku, quantity }) => ({ sku, quantity: toNumber(quantity) }))
+      .filter(({ quantity }) => quantity > 0);
+    return kept.length ? kept : null;
   }
 
   const change = toChange(lines);
+  const isEmpty = lines.every(({ quantity }) => toNumber(quantity) === 0);
   const changed = change !== null && signature(change) !== signature(order.lines);
 
   async function calculate(nextLines: OrderChangeLine[]) {
@@ -90,7 +95,7 @@ export function OrderChange({ order, initialOptions, onBack, onClose }: OrderCha
     setCalculating(false);
   }
 
-  function update(next: OrderLineDraft[]) {
+  function update(next: LineDraft[]) {
     clearTimeout(timer.current);
     latestRequest.current++;
     setLines(next);
@@ -99,12 +104,6 @@ export function OrderChange({ order, initialOptions, onBack, onClose }: OrderCha
     setCalculating(nextChange !== null);
     if (nextChange) timer.current = setTimeout(() => calculate(nextChange), PREVIEW_DELAY_MS);
     else setPreview(null);
-  }
-
-  function addLine() {
-    if (!nextItem) return;
-    const id = `new-${++addedCount.current}`;
-    update([...lines, { id, sku: nextItem.sku, quantity: "1" }]);
   }
 
   function save(event: FormEvent) {
@@ -119,7 +118,12 @@ export function OrderChange({ order, initialOptions, onBack, onClose }: OrderCha
           expectedTotal: preview.total,
           notifyCustomer,
         });
-        if (saved) return onBack();
+        if (saved) {
+          onBack();
+          const sent = notifyCustomer ? " dan pesan terkirim" : "";
+          showNotice(`Pesanan ${orderNumber} diubah${sent}.`);
+          return;
+        }
         setProblem("STOCK");
         await calculate(change);
       } catch {
@@ -128,12 +132,14 @@ export function OrderChange({ order, initialOptions, onBack, onClose }: OrderCha
     });
   }
 
+  const choices = itemOptions.filter(
+    ({ sku, freeStock }) => freeStock > 0 && !lines.some((line) => line.sku === sku),
+  );
+
   return (
-    <Modal
-      open
+    <OrderPopup
+      order={order}
       onClose={onClose}
-      title={`Ubah pesanan ${orderNumber}`}
-      description={order.customerName}
       footer={
         <>
           <Button disabled={saving} onClick={onBack}>
@@ -152,112 +158,108 @@ export function OrderChange({ order, initialOptions, onBack, onClose }: OrderCha
       }
     >
       <form id={formId} onSubmit={save} aria-label="Ubah pesanan">
-        <fieldset disabled={saving} className="grid min-w-0 grid-cols-1 gap-5">
-          {problem && (
-            <Alert
-              tone="danger"
-              action={
-                problem === "CALCULATE" &&
-                change && (
-                  <Button
-                    onClick={() => {
-                      setProblem(null);
-                      calculate(change);
-                    }}
-                  >
-                    Hitung ulang
-                  </Button>
-                )
-              }
-            >
-              {PROBLEMS[problem]}
-            </Alert>
-          )}
-          <ul className="grid grid-cols-1 gap-4 *:first:border-t-0 *:first:pt-0">
-            {lines.map((line, index) => {
-              const priced = preview?.lines.find(({ sku }) => sku === line.sku);
-              return (
-                <OrderLineFields
-                  key={line.id}
-                  line={line}
-                  position={index + 1}
-                  itemOptions={itemOptions}
-                  usedSkus={usedSkus}
-                  autoFocus={index === 0 || line.id.startsWith("new-")}
-                  onChange={(values) =>
-                    update(
-                      lines.map((other) => (other.id === line.id ? { ...other, ...values } : other)),
-                    )
-                  }
-                  onRemove={() => {
-                    update(lines.filter((other) => other.id !== line.id));
-                    addButtonRef.current?.focus();
-                  }}
-                >
-                  {priced && (
-                    <p
-                      className={`text-right text-small text-muted ${calculating ? "opacity-50" : ""}`}
+        <fieldset disabled={saving} className="min-w-0">
+          <OrderSection title="Ubah pesanan">
+            {problem && (
+              <Alert
+                tone="danger"
+                action={
+                  problem === "CALCULATE" &&
+                  change && (
+                    <Button
+                      onClick={() => {
+                        setProblem(null);
+                        calculate(change);
+                      }}
                     >
-                      {formatRupiah(priced.unitPrice)}/buah
-                      {priced.offerPercent > 0 && `, diskon tawaran ${priced.offerPercent}%`},{" "}
-                      {formatRupiah(priced.amount)}
-                    </p>
-                  )}
-                </OrderLineFields>
-              );
-            })}
-          </ul>
-          {!lines.length && (
-            <Alert tone="warning">
-              Sisakan paling sedikit satu barang. Untuk menghapus semuanya, pilih Batalkan pesanan.
-            </Alert>
-          )}
-          <Button
-            ref={addButtonRef}
-            className="justify-self-start"
-            leadingIcon={<PlusIcon />}
-            disabled={!nextItem}
-            onClick={addLine}
-          >
-            Tambah barang
-          </Button>
-          {preview ? (
-            <dl
-              aria-busy={calculating}
-              className={`grid gap-2 border-t border-border pt-4 ${calculating ? "opacity-50" : ""}`}
-            >
-              <AmountRow label="Subtotal" amount={preview.subtotal} />
-              <AmountRow
-                label={`Potongan ${order.customerName} ${order.discountPercent}%`}
-                amount={-preview.discountAmount}
-              />
-              <AmountRow
-                label={changed ? "Total baru" : "Total"}
-                amount={preview.total}
-                className="text-heading font-bold"
-              />
-            </dl>
-          ) : (
-            !problem && (
-              <p role="status" className="border-t border-border pt-4 text-muted">
-                {calculating ? "Menghitung total…" : "Total dihitung setelah semua isian benar."}
-              </p>
-            )
-          )}
-          <Switch
-            label="Kirim pesan ke pelanggan"
-            checked={notifyCustomer}
-            onChange={(event) => setNotifyCustomer(event.target.checked)}
-          />
-          {notifyCustomer && changed && preview && (
-            <p
-              className={`rounded-xl bg-background p-4 ${calculating ? "opacity-50" : ""}`}
-            >
-              {changedOrderMessage(preview)}
-            </p>
-          )}
+                      Hitung ulang
+                    </Button>
+                  )
+                }
+              >
+                {PROBLEMS[problem]}
+              </Alert>
+            )}
+            <ul className="grid grid-cols-1 gap-3">
+              {lines.map((line, index) => {
+                const priced = [...(preview?.lines ?? []), ...order.lines].find(
+                  ({ sku }) => sku === line.sku,
+                );
+                const itemName = itemOptions.find(({ sku }) => sku === line.sku)?.itemName;
+                return (
+                  <li key={line.sku} className="flex items-start justify-between gap-4">
+                    <div className="min-w-0 pt-6">
+                      <p className="font-semibold">{itemName ?? priced?.itemName}</p>
+                      {priced && (
+                        <p className="text-small text-muted">
+                          {formatRupiah(priced.unitPrice)}/buah
+                          {priced.offerPercent > 0 && `, diskon tawaran ${priced.offerPercent}%`}
+                        </p>
+                      )}
+                    </div>
+                    <TextField
+                      label="Jumlah"
+                      aria-label={`Jumlah ${itemName ?? ""}`}
+                      className="w-26 shrink-0"
+                      inputMode="numeric"
+                      autoComplete="off"
+                      maxLength={6}
+                      autoFocus={index === 0 || line.added}
+                      error={lineError(line, itemOptions)}
+                      value={line.quantity}
+                      onChange={(event) =>
+                        update(
+                          lines.map((other) =>
+                            other.sku === line.sku
+                              ? { ...other, quantity: event.target.value }
+                              : other,
+                          ),
+                        )
+                      }
+                    />
+                  </li>
+                );
+              })}
+            </ul>
+            <SelectField
+              label="Tambah barang"
+              placeholder="Pilih barang"
+              options={choices.map(({ sku, itemName, freeStock }) => ({
+                value: sku,
+                label: `${itemName} (${freeStock} buah)`,
+              }))}
+              value=""
+              onChange={(event) =>
+                update([...lines, { sku: event.target.value, quantity: "1", added: true }])
+              }
+            />
+            {isEmpty && (
+              <Alert tone="warning">
+                Sisakan paling sedikit satu barang. Untuk menghapus semuanya, pilih Batalkan
+                pesanan.
+              </Alert>
+            )}
+            {preview ? (
+              <dl aria-busy={calculating} className={calculating ? "opacity-50" : ""}>
+                <AmountRow label="Total baru" amount={preview.total} className="font-semibold" />
+              </dl>
+            ) : (
+              !problem &&
+              !isEmpty && (
+                <p role="status" className="text-muted">
+                  {calculating ? "Menghitung total…" : "Total dihitung setelah semua isian benar."}
+                </p>
+              )
+            )}
+            <NotifyCustomer
+              checked={notifyCustomer}
+              onCheckedChange={setNotifyCustomer}
+              message={changed && preview ? changedOrderMessage(preview) : undefined}
+              busy={calculating}
+            />
+          </OrderSection>
         </fieldset>
       </form>
-    </Modal>
+    </OrderPopup>
   );
 }

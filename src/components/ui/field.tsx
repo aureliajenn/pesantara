@@ -5,6 +5,8 @@ export type FieldProps = {
   hint?: string;
   error?: string;
   className?: string;
+  // "lg" keeps the phone size on laptops, like the same size of Button.
+  size?: "md" | "lg";
 };
 
 type ControlProps = {
@@ -13,8 +15,17 @@ type ControlProps = {
   "aria-invalid"?: true;
 };
 
-export const CONTROL_CLASS =
-  "block w-full min-h-11 rounded-xl border border-border-input bg-surface px-4 text-input text-foreground placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary disabled:cursor-not-allowed disabled:bg-background disabled:text-muted aria-invalid:border-danger lg:min-h-9 lg:px-3";
+const CONTROL_CLASS =
+  "block w-full min-h-11 rounded-xl border border-border-input bg-surface px-4 text-input text-foreground placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary disabled:cursor-not-allowed disabled:bg-background disabled:text-muted aria-invalid:border-danger";
+
+const CONTROL_SIZE = {
+  md: "lg:min-h-8 lg:rounded-lg lg:px-3",
+  lg: "lg:text-emphasis",
+};
+
+export function controlClass(size: FieldProps["size"] = "md") {
+  return `${CONTROL_CLASS} ${CONTROL_SIZE[size]}`;
+}
 
 export function Field({
   id,
@@ -23,7 +34,7 @@ export function Field({
   error,
   className = "",
   children,
-}: FieldProps & { id?: string; children: (control: ControlProps) => ReactNode }) {
+}: Omit<FieldProps, "size"> & { id?: string; children: (control: ControlProps) => ReactNode }) {
   const generatedId = useId();
   const controlId = id ?? generatedId;
   const messageId = `${controlId}-message`;

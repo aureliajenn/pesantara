@@ -3,35 +3,28 @@
 import { useState, type ComponentProps } from "react";
 import { EyeIcon, EyeOffIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
-import { CONTROL_CLASS, Field, type FieldProps } from "@/components/ui/field";
+import { TextField } from "@/components/ui/text-field";
 
-type PasswordFieldProps = FieldProps & Omit<ComponentProps<"input">, "type">;
+type PasswordFieldProps = Omit<ComponentProps<typeof TextField>, "type" | "action">;
 
-export function PasswordField({ id, label, hint, error, className, ...props }: PasswordFieldProps) {
+export function PasswordField(props: PasswordFieldProps) {
   const [visible, setVisible] = useState(false);
 
   return (
-    <Field id={id} label={label} hint={hint} error={error} className={className}>
-      {(control) => (
-        <div className="relative">
-          <input
-            {...props}
-            {...control}
-            type={visible ? "text" : "password"}
-            className={`${CONTROL_CLASS} pr-11 lg:pr-9`}
-          />
-          <Button
-            variant="ghost"
-            iconOnly
-            aria-label={visible ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}
-            disabled={props.disabled}
-            onClick={() => setVisible((current) => !current)}
-            className="absolute inset-y-0 right-0"
-          >
-            {visible ? <EyeOffIcon /> : <EyeIcon />}
-          </Button>
-        </div>
-      )}
-    </Field>
+    <TextField
+      {...props}
+      type={visible ? "text" : "password"}
+      action={
+        <Button
+          variant="ghost"
+          iconOnly
+          aria-label={visible ? "Tutup kata sandi" : "Lihat kata sandi"}
+          disabled={props.disabled}
+          onClick={() => setVisible((current) => !current)}
+        >
+          {visible ? <EyeOffIcon /> : <EyeIcon />}
+        </Button>
+      }
+    />
   );
 }

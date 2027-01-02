@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { deleteLearnedTerm } from "@/app/(sales)/pengaturan/actions";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { DetailList } from "@/components/ui/detail-list";
 import { Modal } from "@/components/ui/modal";
 import type { LearnedTerm } from "@/lib/types";
 
@@ -45,13 +46,18 @@ export function DeleteTerm({ term, onDeleted, onClose }: DeleteTermProps) {
         </>
       }
     >
-      <div className="grid gap-4">
-        {failed && (
-          <Alert tone="danger">Belum terhapus. Periksa koneksi, lalu coba lagi.</Alert>
-        )}
-        <p>
-          <span className="font-semibold">“{term.term}”</span> dari {term.customerName}, artinya{" "}
-          {term.productName}.
+      <div className="grid gap-5">
+        {failed && <Alert tone="danger">Belum terhapus. Periksa koneksi, lalu coba lagi.</Alert>}
+        <DetailList
+          items={[
+            { label: "Istilah", value: term.term },
+            { label: "Artinya", value: term.productName },
+            { label: "Toko", value: term.customerName },
+          ]}
+        />
+        <p className="text-foreground-soft">
+          Setelah dihapus, AI akan bertanya lagi kalau toko ini menulis istilah tersebut. Pesanan
+          lama tidak berubah.
         </p>
       </div>
     </Modal>

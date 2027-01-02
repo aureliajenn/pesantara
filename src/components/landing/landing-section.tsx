@@ -1,12 +1,24 @@
 import type { ReactNode } from "react";
+import { Reveal } from "@/components/landing/reveal";
 
-type LandingSectionProps = {
-  id?: string;
-  title: string;
-  description?: string;
-  className?: string;
-  children: ReactNode;
-};
+type LandingHeadingProps = { title: string; description?: string; className?: string };
+
+export function LandingHeading({ title, description, className = "" }: LandingHeadingProps) {
+  return (
+    <Reveal motion="rise" className={className}>
+      <h2 className="text-[1.625rem] leading-tight font-bold tracking-[-0.03em] text-balance md:text-[2rem]">
+        {title}
+      </h2>
+      {description && (
+        <p className="mt-4 text-[1.0625rem] leading-[1.4] text-pretty text-foreground-soft">
+          {description}
+        </p>
+      )}
+    </Reveal>
+  );
+}
+
+type LandingSectionProps = LandingHeadingProps & { id?: string; children: ReactNode };
 
 export function LandingSection({
   id,
@@ -16,16 +28,13 @@ export function LandingSection({
   children,
 }: LandingSectionProps) {
   return (
-    <section id={id} className={`scroll-mt-10 py-18 lg:py-24 ${className}`}>
-      <div className="mx-auto w-full max-w-300 px-5 lg:px-8">
-        <div className="mx-auto max-w-170 text-center">
-          <h2 className="text-[1.625rem] leading-tight font-bold tracking-tight text-balance lg:text-[2rem]">
-            {title}
-          </h2>
-          {description && (
-            <p className="mt-4 text-[1.0625rem] text-pretty text-foreground-soft">{description}</p>
-          )}
-        </div>
+    <section id={id} className={`scroll-mt-4 pb-18 md:pb-24 ${className}`}>
+      <div className="mx-auto w-full max-w-300 px-5 md:px-8">
+        <LandingHeading
+          title={title}
+          description={description}
+          className="mx-auto max-w-170 text-center"
+        />
         {children}
       </div>
     </section>

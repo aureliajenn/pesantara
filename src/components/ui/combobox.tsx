@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { ChevronDownIcon } from "@/components/icons";
-import { CONTROL_CLASS, Field, type FieldProps } from "@/components/ui/field";
+import { controlClass, Field, type FieldProps } from "@/components/ui/field";
 
 export type ComboboxOption = {
   value: string;
@@ -24,6 +24,7 @@ type ComboboxProps = FieldProps & {
   emptyText?: string;
   placeholder?: string;
   disabled?: boolean;
+  autoFocus?: boolean;
 };
 
 type ListItem = ComboboxOption & { kind: "option" | "new" };
@@ -57,6 +58,7 @@ export function Combobox({
   hint,
   error,
   className,
+  size,
   options,
   value,
   onValueChange,
@@ -64,6 +66,7 @@ export function Combobox({
   emptyText = "Tidak ditemukan",
   placeholder,
   disabled,
+  autoFocus,
 }: ComboboxProps) {
   const listId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -164,12 +167,13 @@ export function Combobox({
             }
             placeholder={placeholder}
             disabled={disabled}
+            autoFocus={autoFocus}
             value={value.text}
             onChange={(event) => changeText(event.target.value)}
             onClick={openList}
             onKeyDown={handleKeyDown}
             onBlur={() => setOpen(false)}
-            className={`${CONTROL_CLASS} truncate pr-10 lg:pr-9`}
+            className={`${controlClass(size)} truncate pr-10 lg:pr-9`}
           />
           <ChevronDownIcon className="pointer-events-none absolute inset-y-0 right-3 my-auto size-4 text-muted" />
           {open && (
@@ -194,7 +198,9 @@ export function Combobox({
                 >
                   <span>{item.label}</span>
                   {item.detail && (
-                    <span className="shrink-0 text-small font-normal text-muted">{item.detail}</span>
+                    <span className="shrink-0 text-small font-normal text-muted">
+                      {item.detail}
+                    </span>
                   )}
                 </li>
               ))}

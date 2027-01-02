@@ -9,8 +9,12 @@ type ModalProps = {
   onClose: () => void;
   title: string;
   description?: string;
+  // Shown in the top bar, such as a status.
+  aside?: ReactNode;
   footer?: ReactNode;
   size?: "md" | "lg";
+  // Such as a minimum height, so lists that open have room below their field.
+  bodyClassName?: string;
   children: ReactNode;
 };
 
@@ -21,8 +25,10 @@ export function Modal({
   onClose,
   title,
   description,
+  aside,
   footer,
   size = "md",
+  bodyClassName = "",
   children,
 }: ModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -68,13 +74,16 @@ export function Modal({
               </h2>
               {description && <p className="text-small text-muted">{description}</p>}
             </div>
-            <Button variant="ghost" iconOnly aria-label="Tutup" onClick={onClose}>
+            {aside}
+            <Button iconOnly aria-label="Tutup" onClick={onClose}>
               <CloseIcon />
             </Button>
           </header>
-          <div className="min-h-0 flex-1 overflow-y-auto p-4 md:p-6">{children}</div>
+          <div className={`flex-1 overflow-y-auto p-4 md:p-6 ${bodyClassName || "min-h-0"}`}>
+            {children}
+          </div>
           {footer && (
-            <footer className="flex flex-wrap justify-end gap-2 border-t border-border px-4 py-3 md:px-6">
+            <footer className="flex flex-wrap justify-end gap-2 border-t border-border px-4 py-3 max-md:*:flex-auto md:px-6">
               {footer}
             </footer>
           )}

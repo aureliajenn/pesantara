@@ -4,6 +4,7 @@ import { CardStatus } from "@/components/chat/card-status";
 import { DraftActions } from "@/components/chat/draft-actions";
 import { FactList } from "@/components/chat/fact-list";
 import { CheckIcon, WarningIcon } from "@/components/icons";
+import { useNotice } from "@/components/layout/notice";
 import { Alert } from "@/components/ui/alert";
 import type { AnswerCard as AnswerCardData } from "@/lib/types";
 
@@ -18,6 +19,7 @@ type AnswerCardProps = {
 };
 
 export function AnswerCard({ card, customerId, onSend, onEdit }: AnswerCardProps) {
+  const { showNotice } = useNotice();
   const { title, facts, missing, answer, replyNeeded } = card;
 
   return (
@@ -25,7 +27,9 @@ export function AnswerCard({ card, customerId, onSend, onEdit }: AnswerCardProps
       {answer ? (
         <CardStatus icon={<CheckIcon className="text-success" />}>Draf siap dicek</CardStatus>
       ) : (
-        <CardStatus icon={<WarningIcon className="text-warning" />}>Perlu dijawab sendiri</CardStatus>
+        <CardStatus icon={<WarningIcon className="text-warning" />}>
+          Perlu dijawab sendiri
+        </CardStatus>
       )}
       <div className="grid grid-cols-1 gap-4 p-4 lg:p-5">
         <CardHeading title={title} customerId={customerId} label="QUESTION" />
@@ -39,7 +43,9 @@ export function AnswerCard({ card, customerId, onSend, onEdit }: AnswerCardProps
         {answer && (
           <div className="grid grid-cols-1 gap-2">
             <h4 className="font-semibold">Jawaban yang akan dikirim</h4>
-            <p className="rounded-xl bg-background p-4 wrap-anywhere whitespace-pre-line">{answer}</p>
+            <p className="rounded-xl bg-background p-4 wrap-anywhere whitespace-pre-line">
+              {answer}
+            </p>
           </div>
         )}
       </div>
@@ -50,7 +56,13 @@ export function AnswerCard({ card, customerId, onSend, onEdit }: AnswerCardProps
             ? answer
               ? { label: "Kirim jawaban", onClick: onSend }
               : undefined
-            : { label: "Tutup tanpa balasan", onClick: () => closeChat(customerId) }
+            : {
+                label: "Tutup tanpa balasan",
+                onClick: async () => {
+                  await closeChat(customerId);
+                  showNotice("Chat ditutup.");
+                },
+              }
         }
         secondary={replyNeeded ? undefined : { label: "Kirim jawaban", onClick: onSend }}
         edit={answer ? { label: "Ubah lalu kirim", onClick: onEdit } : undefined}
@@ -63,7 +75,9 @@ export function AnswerCard({ card, customerId, onSend, onEdit }: AnswerCardProps
 export function ManualCard({ reason, customerId }: { reason: string; customerId: string }) {
   return (
     <section aria-label="Perlu ditangani langsung" className={CARD_CLASS}>
-      <CardStatus icon={<WarningIcon className="text-warning" />}>Perlu ditangani langsung</CardStatus>
+      <CardStatus icon={<WarningIcon className="text-warning" />}>
+        Perlu ditangani langsung
+      </CardStatus>
       <div className="grid grid-cols-1 gap-4 p-4 lg:p-5">
         <CardHeading title="Tidak ada draf AI" customerId={customerId} label="MANUAL" />
         <Alert tone="warning">{reason}</Alert>

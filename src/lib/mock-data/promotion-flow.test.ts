@@ -7,14 +7,14 @@ import {
   receiveCustomerMessage,
   sendOrderReply,
 } from "./chats";
-import { changeConsent } from "./customers";
+import { changeConsent, getCustomer } from "./customers";
 import {
   createPromotion,
   getPromotions,
   searchPromotions,
   sendPromotion,
 } from "./promotion-flow";
-import { changeItem, getItem } from "./stock";
+import { changeItem, getItem, isItem } from "./stock";
 
 async function send(id: string, name: string, text: string, promotionId?: string) {
   await receiveCustomerMessage({ id, name }, crypto.randomUUID(), text, promotionId);
@@ -73,7 +73,11 @@ describe("promosi", () => {
   });
 
   it("tanpa diskon juga menjadi Dipakai", async () => {
-    const id = (await createPromotion("seruni", [{ sku: "SPR-MLB-180", discountPercent: 0 }]))!;
+    const created = await createPromotion({
+      shop: { id: "seruni" },
+      items: [{ sku: "SPR-MLB-180", discountPercent: 0 }],
+    });
+    const id = "id" in created ? created.id : "";
     await sendPromotion(id, (await findPromotion(id)).message);
     const { orderCard } = await send("seruni", "Toko Seruni", "Mau 5", id);
     expect(await approveOrder("seruni", orderCard!.revision, false)).toBe(true);
@@ -92,5 +96,37 @@ describe("promosi", () => {
     const { promotions, search } = await getPromotions();
     expect(search.foundCount).toBeGreaterThan(0);
     expect(promotions.some(({ customerId }) => customerId === "baru")).toBe(false);
+  });
+});
+
+describe("promosi untuk toko dan produk baru", () => {
+  const shop = { name: "Toko Sakura Uji", phone: "081299990099" };
+  const product = {
+    sku: "SLM-UJI-160",
+    productName: "Selimut Uji",
+    variant: "Queen",
+    price: 150_000,
+    quantity: 20,
+  };
+  const items = [{ sku: product.sku, discountPercent: 10 }];
+
+  it("tidak menyimpan apa pun kalau salah satu bagiannya tidak bisa dipakai", async () => {
+    const wrong = [...items, { sku: "TIDAK-ADA", discountPercent: 10 }];
+    expect(await createPromotion({ shop, product, items: wrong })).toEqual({ problem: "CHANGED" });
+    expect(isItem(product.sku)).toBe(false);
+  });
+
+  it("menyimpan toko, produk, dan usulannya sekaligus", async () => {
+    const created = await createPromotion({ shop, product, items });
+    expect(created).toHaveProperty("id");
+    expect(getItem(product.sku).freeStock).toBe(20);
+    const { promotions } = await getPromotions();
+    expect(promotions[0]).toMatchObject({ customerName: shop.name, status: "PROPOSED" });
+    const customer = await getCustomer(promotions[0].customerId);
+    expect(customer).toMatchObject({ phone: null, contactPhone: shop.phone });
+
+    const again = { shop: { ...shop, name: "Toko Lain Uji" }, items };
+    expect(await createPromotion(again)).toEqual({ problem: "PHONE_TAKEN" });
+    expect(await createPromotion({ shop, product, items })).toEqual({ problem: "SKU_TAKEN" });
   });
 });

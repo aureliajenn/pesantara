@@ -1,9 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
-import { previewEdit, saveEdit } from "@/app/(sales)/chat/actions";
-import { AmountRow } from "@/components/chat/amount-row";
-import { PlusIcon, TrashIcon } from "@/components/icons";
+import { approveEdit, previewEdit, saveEdit } from "@/app/(sales)/chat/actions";
+import { CardHeading } from "@/components/chat/card-heading";
+import { CardStatus } from "@/components/chat/card-status";
+import { LineItem, OfferItem, OfferList, OrderTotals } from "@/components/chat/order-card-parts";
+import { useNotice } from "@/components/layout/notice";
+import { CheckIcon, PlusIcon, PromotionIcon } from "@/components/icons";
 import {
   OrderLineFields,
   quantityError,
@@ -12,9 +15,11 @@ import {
 } from "@/components/orders/order-line-fields";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { RemoveButton } from "@/components/ui/remove-button";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { Switch } from "@/components/ui/switch";
 import { TextField } from "@/components/ui/text-field";
-import { formatRupiah } from "@/lib/format";
-import type { OrderCard, OrderEdit } from "@/lib/types";
+import type { OrderCard, OrderCardLine, OrderEdit } from "@/lib/types";
 
 const PREVIEW_DELAY_MS = 300;
 
@@ -23,13 +28,15 @@ type OrderEditFormProps = {
   customerId: string;
   customerName: string;
   discountPercent: number;
+  rememberTerm: boolean;
+  onRememberTermChange: (remember: boolean) => void;
   onClose: () => void;
 };
 
 // Numbers stay as text so a field can be empty while typing.
 type FormState = {
   lines: OrderLineDraft[];
-  offers: { sku: string; itemName: string; percent: string }[];
+  offers: { sku: string; percent: string }[];
   note: string;
 };
 
@@ -38,6 +45,8 @@ export function OrderEditForm({
   customerId,
   customerName,
   discountPercent,
+  rememberTerm,
+  onRememberTermChange,
   onClose,
 }: OrderEditFormProps) {
   const [form, setForm] = useState<FormState>(() => ({
@@ -46,9 +55,8 @@ export function OrderEditForm({
       sku,
       quantity: quantity > 0 ? String(quantity) : "",
     })),
-    offers: card.offers.map(({ sku, itemName, discountPercent: percent }) => ({
+    offers: card.offers.map(({ sku, discountPercent: percent }) => ({
       sku,
-      itemName,
       percent: String(percent),
     })),
     note: card.note ?? "",
@@ -56,6 +64,8 @@ export function OrderEditForm({
   const [preview, setPreview] = useState<OrderCard | null>(card);
   const [calculating, setCalculating] = useState(false);
   const [problem, setProblem] = useState<"CALCULATE" | "CHANGED" | "SAVE" | null>(null);
+  const [running, setRunning] = useState<"save" | "approve">("save");
+  const { showNotice } = useNotice();
   const [saving, startSaving] = useTransition();
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const latestRequest = useRef(0);
@@ -137,176 +147,207 @@ export function OrderEditForm({
     addButtonRef.current?.focus();
   }
 
-  function save(event: FormEvent) {
-    event.preventDefault();
-    if (!edit || calculating || !preview) return;
+  const ready = edit !== null && preview !== null && !calculating;
+
+  function run(action: "save" | "approve") {
+    if (!edit || !preview || calculating) return;
     setProblem(null);
+    setRunning(action);
     startSaving(async () => {
       try {
-        if (await saveEdit({ customerId, edit })) onClose();
-        else setProblem("CHANGED");
+        const done =
+          action === "save"
+            ? await saveEdit({ customerId, edit })
+            : await approveEdit({ customerId, edit, revision: preview.revision, rememberTerm });
+        if (!done) setProblem("CHANGED");
+        else if (action === "save") {
+          onClose();
+          showNotice("Perubahan disimpan.");
+        } else showNotice(`Pesanan ${done} dibuat.`);
       } catch {
         setProblem("SAVE");
       }
     });
   }
 
+  function save(event: FormEvent) {
+    event.preventDefault();
+    run("save");
+  }
+
+  // Shows the chosen item while its new price is still being calculated.
+  function cardLine(line: OrderLineDraft): OrderCardLine | null {
+    const known = [...(preview?.lines ?? []), ...card.lines].find(
+      ({ id, sku }) => id === line.id && sku === line.sku,
+    );
+    return known ?? null;
+  }
+
+  const { termToRemember } = preview ?? card;
+
   return (
     <form
       onSubmit={save}
       aria-label="Ubah pesanan"
-      className="mt-2 rounded-panel border border-border-strong bg-surface shadow-sm"
+      className="mt-2 rounded-panel border border-border-strong bg-surface shadow-[0_4px_16px_rgb(70_120_190/0.08)]"
     >
+      <CardStatus icon={<CheckIcon className="text-success" />}>Draf siap dicek</CardStatus>
       <fieldset disabled={saving} className="grid min-w-0 grid-cols-1 gap-5 p-4 lg:p-5">
-        <h3 className="text-heading font-semibold">Ubah pesanan</h3>
-        <ul className="grid grid-cols-1 gap-4">
-          {form.lines.map((line, index) => {
-            const previewLine = preview?.lines.find(({ id }) => id === line.id);
-            const customerWords = card.lines.find(({ id }) => id === line.id)?.customerWords;
-            return (
-              <OrderLineFields
-                key={line.id}
-                line={line}
-                position={index + 1}
-                itemOptions={itemOptions}
-                usedSkus={usedSkus}
-                autoFocus={index === 0 || line.id.startsWith("new-")}
-                onChange={(values) => changeLine(line.id, values)}
-                onRemove={() => removeLine(line.id)}
-              >
-                <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-small text-muted">
-                  <span>{customerWords && `Pesan pelanggan: ${customerWords}`}</span>
-                  {previewLine?.sku === line.sku && (
-                    <span className={calculating ? "opacity-50" : undefined}>
-                      {formatRupiah(previewLine.unitPrice)}/buah, {formatRupiah(previewLine.amount)}
-                    </span>
-                  )}
-                </div>
-              </OrderLineFields>
-            );
-          })}
-        </ul>
-        {!form.lines.length && (
-          <Alert tone="warning">
-            Pesanan harus berisi paling sedikit satu barang. Kalau tidak jadi, pilih Batal lalu
-            Tolak &amp; tutup.
-          </Alert>
-        )}
-        <Button
-          ref={addButtonRef}
-          className="justify-self-start"
-          leadingIcon={<PlusIcon />}
-          disabled={!nextItem}
-          onClick={addLine}
-        >
-          Tambah barang
-        </Button>
-        <TextField
-          label="Catatan pesanan"
-          placeholder="Kirim tanggal 5"
-          maxLength={200}
-          value={form.note}
-          onChange={(event) => setForm({ ...form, note: event.target.value })}
-        />
-        {form.offers.length > 0 && (
-          <div className="grid grid-cols-1 gap-3 rounded-2xl bg-background p-4">
-            <h4 className="text-emphasis font-semibold">Tawaran stok lama</h4>
-            <ul className="grid grid-cols-1 gap-4">
-              {form.offers.map((offer) => {
-                const price = preview?.offers.find(({ sku }) => sku === offer.sku)?.offerPrice;
-                return (
-                  <li key={offer.sku} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-2">
-                    <p className="col-span-2 font-medium">
-                      {offer.itemName}
-                      {price !== undefined && (
-                        <span className={`font-normal text-muted ${calculating ? "opacity-50" : ""}`}>
-                          , {formatRupiah(price)}/buah
-                        </span>
-                      )}
-                    </p>
-                    <TextField
-                      label={`Diskon %, maks. ${maxOfferPercent}`}
-                      inputMode="numeric"
-                      autoComplete="off"
-                      maxLength={2}
-                      error={percentError(offer.percent)}
-                      value={offer.percent}
-                      onChange={(event) =>
-                        change({
-                          ...form,
-                          offers: form.offers.map((other) =>
-                            other.sku === offer.sku
-                              ? { ...other, percent: event.target.value }
-                              : other,
-                          ),
-                        })
-                      }
-                    />
-                    <Button
-                      variant="danger"
-                      iconOnly
-                      aria-label={`Hapus tawaran ${offer.itemName}`}
-                      className="mt-6.5 self-start"
-                      onClick={() => {
-                        change({
-                          ...form,
-                          offers: form.offers.filter((other) => other.sku !== offer.sku),
-                        });
-                        addButtonRef.current?.focus({ preventScroll: true });
-                      }}
-                    >
-                      <TrashIcon />
-                    </Button>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        )}
-        {preview ? (
-          <dl
-            aria-busy={calculating}
-            className={`grid gap-2 border-t border-border pt-4 ${calculating ? "opacity-50" : ""}`}
+        <div className="grid grid-cols-1 gap-4">
+          <CardHeading title="Rincian pesanan" customerId={customerId} label="ORDER" />
+          {card.fromPromotion && (
+            <StatusBadge tone="info" icon={<PromotionIcon />}>
+              Dari promosi
+            </StatusBadge>
+          )}
+          <ul className={`grid grid-cols-1 gap-4 ${calculating ? "[&_h4+span]:opacity-50" : ""}`}>
+            {form.lines.map((line, index) => {
+              const shown = cardLine(line);
+              const fields = (
+                <OrderLineFields
+                  line={line}
+                  position={index + 1}
+                  itemOptions={itemOptions}
+                  usedSkus={usedSkus}
+                  autoFocus={index === 0 || line.id.startsWith("new-")}
+                  onChange={(values) => changeLine(line.id, values)}
+                  onRemove={() => removeLine(line.id)}
+                />
+              );
+              return shown ? (
+                <LineItem key={line.id} line={shown}>
+                  {fields}
+                </LineItem>
+              ) : (
+                <li key={line.id} className="grid gap-2 border-t border-border pt-4">
+                  <h4 className="text-emphasis font-semibold">
+                    {itemOptions.find(({ sku }) => sku === line.sku)?.itemName}
+                  </h4>
+                  {fields}
+                </li>
+              );
+            })}
+          </ul>
+          {!form.lines.length && (
+            <Alert tone="warning">
+              Pesanan harus berisi paling sedikit satu barang. Kalau tidak jadi, pilih Batal lalu
+              Tolak &amp; tutup.
+            </Alert>
+          )}
+          <Button
+            ref={addButtonRef}
+            className="justify-self-start"
+            leadingIcon={<PlusIcon />}
+            disabled={!nextItem}
+            onClick={addLine}
           >
-            <AmountRow label="Subtotal" amount={preview.subtotal} />
-            <AmountRow
-              label={`Potongan ${customerName} ${discountPercent}%`}
-              amount={-preview.discountAmount}
+            Tambah barang
+          </Button>
+          <TextField
+            label="Catatan pesanan"
+            placeholder="Kirim tanggal 5"
+            maxLength={200}
+            value={form.note}
+            onChange={(event) => change({ ...form, note: event.target.value })}
+          />
+          {preview ? (
+            <OrderTotals
+              card={preview}
+              customerName={customerName}
+              discountPercent={discountPercent}
+              busy={calculating}
             />
-            <AmountRow label="Total" amount={preview.total} className="text-heading font-bold" />
-          </dl>
-        ) : (
-          !problem && (
-            <p role="status" className="border-t border-border pt-4 text-muted">
-              {calculating
-                ? "Menghitung total…"
-                : "Total dihitung setelah semua isian benar."}
-            </p>
-          )
+          ) : (
+            !problem && (
+              <p role="status" className="border-t border-border pt-4 text-muted">
+                {calculating ? "Menghitung total…" : "Total dihitung setelah semua isian benar."}
+              </p>
+            )
+          )}
+        </div>
+        {form.offers.length > 0 && (
+          <OfferList>
+            {form.offers.map(({ sku, percent }) => {
+              const offer = [...(preview?.offers ?? []), ...card.offers].find(
+                (other) => other.sku === sku,
+              );
+              return (
+                offer && (
+                  <OfferItem key={sku} offer={offer}>
+                    <div className="flex flex-wrap items-start gap-3">
+                      <TextField
+                        label={`Diskon, maks. ${maxOfferPercent}%`}
+                        className="w-40"
+                        inputMode="numeric"
+                        autoComplete="off"
+                        maxLength={2}
+                        error={percentError(percent)}
+                        value={percent}
+                        onChange={(event) =>
+                          change({
+                            ...form,
+                            offers: form.offers.map((other) =>
+                              other.sku === sku ? { ...other, percent: event.target.value } : other,
+                            ),
+                          })
+                        }
+                      />
+                      <RemoveButton
+                        label={`Hapus tawaran ${offer.itemName}`}
+                        className="mt-6 self-start lg:min-h-9 lg:min-w-9"
+                        onClick={() => {
+                          change({
+                            ...form,
+                            offers: form.offers.filter((other) => other.sku !== sku),
+                          });
+                          addButtonRef.current?.focus({ preventScroll: true });
+                        }}
+                      />
+                    </div>
+                  </OfferItem>
+                )
+              );
+            })}
+          </OfferList>
+        )}
+        {termToRemember && (
+          <Switch
+            label={`Ingat “${termToRemember.term}” sebagai sebutan ${customerName} untuk ${termToRemember.productName}`}
+            checked={rememberTerm}
+            onChange={(event) => onRememberTermChange(event.target.checked)}
+          />
         )}
       </fieldset>
-      <div className="sticky bottom-0 grid gap-3 rounded-b-panel border-t border-border-strong bg-surface p-3 lg:px-5">
+      <div className="sticky bottom-0 grid gap-3 rounded-b-panel border-t border-border-strong bg-surface px-4 pt-3 pb-4 lg:px-5">
         {problem === "CALCULATE" && (
-          <Alert tone="danger" action={<Button onClick={() => calculate(form, 0)}>Hitung ulang</Button>}>
+          <Alert
+            tone="danger"
+            action={<Button onClick={() => calculate(form, 0)}>Hitung ulang</Button>}
+          >
             Harga belum bisa dihitung.
           </Alert>
         )}
         {problem === "CHANGED" && (
-          <Alert tone="danger">Stok berubah. Periksa kembali barang dan jumlahnya.</Alert>
+          <Alert tone="danger">
+            Pesanan, stok, atau harga berubah. Periksa kembali barang dan jumlahnya.
+          </Alert>
         )}
         {problem === "SAVE" && <Alert tone="danger">Perubahan belum tersimpan. Coba lagi.</Alert>}
-        <div className="flex gap-2">
-          <Button className="flex-1" disabled={saving} onClick={onClose}>
+        <div className="flex flex-wrap gap-2">
+          <Button disabled={saving} onClick={onClose}>
             Batal
           </Button>
+          <Button type="submit" loading={saving && running === "save"} disabled={saving || !ready}>
+            Simpan
+          </Button>
           <Button
-            type="submit"
             variant="primary"
-            className="flex-1"
-            loading={saving}
-            disabled={!edit || !preview || calculating}
+            className="flex-auto"
+            loading={saving && running === "approve"}
+            disabled={saving || !ready}
+            onClick={() => run("approve")}
           >
-            Simpan perubahan
+            Setujui pesanan
           </Button>
         </div>
       </div>

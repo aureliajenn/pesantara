@@ -1,3 +1,4 @@
+import { ChevronRightIcon } from "@/components/icons";
 import { PromotionStatusText } from "@/components/promotions/promotion-status";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
@@ -40,7 +41,7 @@ export function ProductDetails({
         </>
       }
     >
-      <dl className="grid grid-cols-3 gap-4">
+      <dl className="grid grid-cols-2 gap-4 md:grid-cols-3">
         {details.map(({ label, value }) => (
           <div key={label}>
             <dt className="text-small text-muted">{label}</dt>
@@ -49,7 +50,7 @@ export function ProductDetails({
         ))}
       </dl>
       {promotions.length ? (
-        <ul aria-label="Promosi ke toko" className="mt-5 grid grid-cols-1 border-t border-border">
+        <ul aria-label="Promosi ke toko" className="mt-5 grid grid-cols-1">
           {promotions.map((promotion) => {
             const item = promotion.items.find(({ sku }) => sku === product.sku);
             return (
@@ -57,17 +58,25 @@ export function ProductDetails({
                 <button
                   type="button"
                   onClick={() => onOpenPromotion(promotion.id)}
-                  className="flex min-h-14 w-full cursor-pointer flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-xl px-2 py-2 text-left hover:bg-background focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
+                  className="flex min-h-16 w-full cursor-pointer items-center gap-3 px-2 py-3 text-left hover:bg-menu-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
                 >
-                  <span>
-                    <span className="block font-semibold">{promotion.customerName}</span>
+                  <span className="grid min-w-0 flex-1 gap-1">
+                    <span className="font-semibold">{promotion.customerName}</span>
                     {item && (
                       <span className="text-small text-muted">
-                        Diskon {item.discountPercent}%, jadi {formatRupiah(item.offerPrice)}/buah
+                        {formatRupiah(item.offerPrice)} per buah
                       </span>
                     )}
                   </span>
-                  <PromotionStatusText status={promotion.status} />
+                  <span className="grid justify-items-end gap-1">
+                    {item && (
+                      <span className="font-semibold text-danger">
+                        Diskon {item.discountPercent}%
+                      </span>
+                    )}
+                    <PromotionStatusText status={promotion.status} />
+                  </span>
+                  <ChevronRightIcon className="size-4.5 shrink-0 text-muted" />
                 </button>
               </li>
             );

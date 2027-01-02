@@ -17,6 +17,7 @@ export function SalesSignInForm() {
       onSubmit={() => signInAsSales({ email, password })}
     >
       <TextField
+        size="lg"
         label="Email"
         type="email"
         autoComplete="username"
@@ -24,6 +25,7 @@ export function SalesSignInForm() {
         onChange={(event) => setEmail(event.target.value)}
       />
       <PasswordField
+        size="lg"
         label="Kata sandi"
         autoComplete="current-password"
         value={password}

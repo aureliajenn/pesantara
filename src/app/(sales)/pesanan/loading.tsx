@@ -5,7 +5,7 @@ export default function OrdersLoading() {
   return (
     <>
       <PageHeader title="Pesanan" />
-      <LoadingState label="Memuat pesanan…" className="px-4 lg:px-6" />
+      <LoadingState label="Memuat pesanan…" className="px-4 pt-4 lg:px-6" />
     </>
   );
 }

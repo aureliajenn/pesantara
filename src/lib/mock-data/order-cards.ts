@@ -1,4 +1,4 @@
-import { formatDate, formatRupiah } from "@/lib/format";
+import { formatShortDate, formatRupiah } from "@/lib/format";
 import { termFrom } from "@/lib/mock-data/learned-terms";
 import { readAmount } from "@/lib/mock-data/read-amount";
 import { getItem, getItemOptions, getSkus, isItem } from "@/lib/mock-data/stock";
@@ -285,7 +285,7 @@ export function buildOrderReply(card: OrderCard, shop: Pick<Shop, "name" | "disc
       itemName: offer.itemName,
       discountPercent: offer.discountPercent,
       reason: offer.reason,
-      text: `Ada juga ${offer.itemName} dengan diskon ${offer.discountPercent}%, berlaku sampai ${formatDate(offer.validUntil)}.`,
+      text: `Ada juga ${offer.itemName} dengan diskon ${offer.discountPercent}%, berlaku sampai ${formatShortDate(offer.validUntil)}.`,
     })),
   };
 }

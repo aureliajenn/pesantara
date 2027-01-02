@@ -29,7 +29,7 @@ describe("formatChatDay", () => {
   it("memakai tanggal WIB untuk pemisah hari", () => {
     expect(formatChatDay("2026-12-31T17:05:00Z", now)).toBe("Hari ini");
     expect(formatChatDay("2026-12-31T16:59:00Z", now)).toBe("Kemarin");
-    expect(formatChatDay("2026-12-29T03:00:00Z", now)).toBe("29 Desember 2026");
+    expect(formatChatDay("2026-12-29T03:00:00Z", now)).toBe("29 Des 2026");
   });
 });
 
@@ -62,6 +62,6 @@ describe("formatDayInSentence", () => {
 
   it("menulis hari dengan huruf kecil dan nama bulan dengan huruf besar", () => {
     expect(formatDayInSentence("2026-12-31T05:00:00Z", now)).toBe("kemarin");
-    expect(formatDayInSentence("2026-12-15T05:00:00Z", now)).toBe("15 Desember 2026");
+    expect(formatDayInSentence("2026-12-15T05:00:00Z", now)).toBe("15 Des 2026");
   });
 });

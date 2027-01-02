@@ -1,12 +1,19 @@
 import { SHIPPING_STATUS } from "@/components/orders/shipping-status";
+import { StatusText } from "@/components/ui/status-text";
 import type { ShippingStatus } from "@/lib/types";
 
 export function OrderStatusBadge({ status }: { status: ShippingStatus }) {
-  const { text, Icon, color } = SHIPPING_STATUS[status];
-  return (
-    <span className={`flex items-center gap-1.5 font-medium whitespace-nowrap ${color}`}>
-      <Icon className="size-4" />
-      {text}
-    </span>
-  );
+  return <StatusText {...SHIPPING_STATUS[status]} />;
+}
+
+const PILL_BACKGROUND: Record<ShippingStatus, string> = {
+  PREPARING: "bg-warning-soft",
+  SHIPPED: "bg-primary-soft",
+  RECEIVED: "bg-success-soft",
+  CANCELLED: "bg-danger-soft",
+};
+
+// For the top bar of a pop-up.
+export function OrderStatusPill({ status }: { status: ShippingStatus }) {
+  return <StatusText {...SHIPPING_STATUS[status]} background={PILL_BACKGROUND[status]} />;
 }

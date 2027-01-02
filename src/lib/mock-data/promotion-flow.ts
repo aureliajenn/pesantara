@@ -1,7 +1,15 @@
+import { formatDayAndShortMonth } from "@/lib/format";
 import { salesStep, toolStep } from "@/lib/mock-data/agent-steps";
 import { addPromotionMessage, listShops } from "@/lib/mock-data/chats";
+import { addShopWithPhone, findShopProblem } from "@/lib/mock-data/customers";
 import { MAX_OFFER_PERCENT } from "@/lib/mock-data/order-cards";
-import { getItem, getItemOptions, isItem } from "@/lib/mock-data/stock";
+import {
+  addProduct,
+  findProductProblem,
+  getItem,
+  getItemOptions,
+  isItem,
+} from "@/lib/mock-data/stock";
 import { listShopOrders } from "@/lib/mock-data/orders";
 import {
   PROMOTION_VALID_MS,
@@ -17,6 +25,8 @@ import {
 } from "@/lib/mock-data/promotions";
 import { promotionMessage } from "@/lib/promotion-message";
 import type {
+  NewPromotion,
+  NewPromotionProblem,
   Promotion,
   PromotionDraftItem,
   PromotionItem,
@@ -76,6 +86,7 @@ function toPromotion(promotion: StoredPromotion): Promotion {
     answer,
     note,
     sentWithReply,
+    sentAt,
     customerId,
     customerName: shop?.name ?? customerId,
     status,
@@ -223,18 +234,40 @@ export async function pricePromotion(items: PromotionDraftItem[]): Promise<Promo
 }
 
 // Null when the items can no longer be used.
-export async function createPromotion(
-  customerId: string,
-  items: PromotionDraftItem[],
-): Promise<string | null> {
-  const known = listShops().some((shop) => shop.id === customerId);
-  if (!known || !acceptsPromotions(customerId) || !areValidItems(customerId, items)) return null;
-  return addPromotion({
+// Nothing is saved when one part cannot be used.
+export async function createPromotion({
+  shop,
+  product,
+  items,
+}: NewPromotion): Promise<{ id: string } | { problem: NewPromotionProblem }> {
+  const isNewShop = "name" in shop;
+  const shopId = isNewShop ? "" : shop.id;
+  const knownItems = items.filter(({ sku }) => sku !== product?.sku);
+  const allowed =
+    isNewShop || (listShops().some(({ id }) => id === shopId) && acceptsPromotions(shopId));
+  const validItems =
+    items.length <= MAX_ITEMS &&
+    (product
+      ? items.length === knownItems.length + 1 &&
+        items.every(({ discountPercent }) => discountPercent <= MAX_OFFER_PERCENT) &&
+        (!knownItems.length || areValidItems(shopId, knownItems))
+      : areValidItems(shopId, items));
+  const problem =
+    (product && findProductProblem(product)) ||
+    (isNewShop && findShopProblem(shop.name, shop.phone)) ||
+    (!allowed || !validItems ? "CHANGED" : null);
+  if (problem) return { problem };
+
+  if (product) addProduct(product);
+  const customerId = isNewShop ? addShopWithPhone(shop.name, shop.phone)?.id : shopId;
+  if (!customerId) return { problem: "SHOP_TAKEN" };
+  const { id } = addPromotion({
     customerId,
     items,
     reason: `Dipilih sendiri oleh ${SALES_NAME}.`,
     steps: [salesStep("Dibuat sales", "Belum dikirim ke pelanggan.", SALES_NAME)],
-  }).id;
+  });
+  return { id };
 }
 
 export async function changePromotion(id: string, items: PromotionDraftItem[]): Promise<boolean> {
@@ -251,6 +284,10 @@ export async function changePromotion(id: string, items: PromotionDraftItem[]): 
   return true;
 }
 
+function today() {
+  return formatDayAndShortMonth(new Date().toISOString());
+}
+
 // Sends the message only if it is still the one that sales saw.
 export async function sendPromotion(id: string, expectedMessage: string): Promise<boolean> {
   const promotion = findPromotion(id);
@@ -262,7 +299,7 @@ export async function sendPromotion(id: string, expectedMessage: string): Promis
   addPromotionMessage(promotion.customerId, id, promotion.messageId, message);
   promotion.status = "SENT";
   promotion.sentAt = new Date().toISOString();
-  promotion.note = `${resent ? "Dikirim ulang" : "Disetujui"} ${SALES_NAME}.`;
+  promotion.note = `${resent ? "Dikirim ulang" : "Disetujui"} ${SALES_NAME}, ${today()}`;
   const title = resent ? "Dikirim ulang sales" : "Disetujui sales";
   logPromotion(promotion, title, "Pesan dikirim sesuai pratinjau.", SALES_NAME);
   promotion.steps.push(toolStep(["send_promotion", 300, "Promosi terkirim."], Date.now()));
@@ -273,7 +310,7 @@ export async function rejectPromotion(id: string, reason: string): Promise<boole
   const promotion = findPromotion(id);
   if (promotion?.status !== "PROPOSED") return false;
   promotion.status = "REJECTED_BY_SALES";
-  promotion.note = `Ditolak ${SALES_NAME}. Alasan: ${reason}`;
+  promotion.note = `Ditolak ${SALES_NAME}, ${today()}. Alasan: ${reason}`;
   logPromotion(promotion, "Ditolak sales", `Alasan: ${reason}`, SALES_NAME);
   return true;
 }

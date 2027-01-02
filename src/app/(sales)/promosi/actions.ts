@@ -11,6 +11,7 @@ import {
   searchPromotions,
   sendPromotion,
 } from "@/lib/mock-data/promotion-flow";
+import { phoneSchema, productSchema, shopNameSchema } from "@/lib/schemas";
 import { requireSalesUser } from "@/lib/session";
 
 const id = z.string().min(1).max(64);
@@ -20,7 +21,11 @@ const items = z
   .min(1)
   .max(5);
 
-const createSchema = z.object({ customerId: id, items });
+const createSchema = z.object({
+  shop: z.union([z.object({ id }), z.object({ name: shopNameSchema, phone: phoneSchema })]),
+  product: productSchema.optional(),
+  items,
+});
 const changeSchema = z.object({ id, items });
 const sendSchema = z.object({ id, expectedMessage: z.string().min(1).max(4000) });
 const rejectSchema = z.object({ id, reason: z.string().trim().min(1).max(200) });
@@ -36,15 +41,14 @@ export async function priceItems(input: z.input<typeof items>) {
   return pricePromotion(items.parse(input));
 }
 
-// The actions below return false or null when the promotion must be checked again.
 export async function addPromotion(input: z.input<typeof createSchema>) {
   await requireSalesUser();
-  const { customerId, items } = createSchema.parse(input);
-  const promotionId = await createPromotion(customerId, items);
-  revalidatePath("/promosi");
-  return promotionId;
+  const result = await createPromotion(createSchema.parse(input));
+  revalidatePath("/", "layout");
+  return result;
 }
 
+// The actions below return false when the promotion must be checked again.
 export async function savePromotion(input: z.input<typeof changeSchema>) {
   await requireSalesUser();
   const { id, items } = changeSchema.parse(input);

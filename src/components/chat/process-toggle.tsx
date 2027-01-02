@@ -15,7 +15,6 @@ export function ProcessToggle() {
 
   return (
     <Button
-      variant="ghost"
       data-process-toggle
       aria-expanded={panel.open}
       aria-controls={panel.open ? PROCESS_PANEL_ID : undefined}

@@ -1,5 +1,5 @@
-import { Button } from "@/components/ui/button";
-import { DataTable } from "@/components/ui/data-table";
+import { StoreIcon } from "@/components/icons";
+import { PanelTable } from "@/components/ui/panel-table";
 import { formatChatDay, formatRupiah } from "@/lib/format";
 import type { ShopOrderSummary } from "@/lib/types";
 
@@ -10,46 +10,46 @@ type ShopTableProps = {
 
 export function ShopTable({ shops, onOpen }: ShopTableProps) {
   return (
-    <DataTable
+    <PanelTable
       label="Pesanan per toko"
+      Icon={StoreIcon}
       rows={shops}
       rowKey={(shop) => shop.customerId}
+      onOpen={(shop) => onOpen(shop.customerId)}
       columns={[
         {
           key: "shop",
           header: "Toko",
-          width: "30%",
-          cell: (shop) => <span className="font-semibold">{shop.customerName}</span>,
+          width: "2fr",
+          narrow: "col-start-2 row-start-1",
+          cell: (shop) => (
+            <>
+              <span className="block font-semibold">{shop.customerName}</span>
+              <span className="block text-small text-muted">Potongan {shop.discountPercent}%</span>
+            </>
+          ),
         },
-        { key: "count", header: "Pesanan", cell: (shop) => `${shop.orderCount} pesanan` },
+        {
+          key: "count",
+          header: "Pesanan",
+          narrow: "col-start-2 row-start-2 max-lg:text-small",
+          cell: (shop) => `${shop.orderCount} pesanan`,
+        },
         {
           key: "last",
           header: "Terakhir",
+          width: "1.2fr",
+          narrow: "col-start-3 row-start-2 text-small text-foreground-soft",
           cell: (shop) => (
             <time dateTime={shop.lastOrderedAt}>{formatChatDay(shop.lastOrderedAt)}</time>
           ),
         },
-        { key: "discount", header: "Potongan", cell: (shop) => `${shop.discountPercent}%` },
         {
           key: "total",
-          header: "Total",
+          header: "Total disetujui",
           align: "end",
+          narrow: "col-start-3 row-start-1",
           cell: (shop) => <span className="font-semibold">{formatRupiah(shop.total)}</span>,
-        },
-        {
-          key: "action",
-          header: "Tindakan",
-          align: "end",
-          actions: true,
-          cell: (shop) => (
-            <Button
-              className="w-full xl:w-auto"
-              aria-label={`Lihat pesanan ${shop.customerName}`}
-              onClick={() => onOpen(shop.customerId)}
-            >
-              Lihat pesanan
-            </Button>
-          ),
         },
       ]}
     />

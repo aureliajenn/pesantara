@@ -7,7 +7,10 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Combobox, type ComboboxValue } from "@/components/ui/combobox";
 import { Modal } from "@/components/ui/modal";
+import { NewItemBox } from "@/components/ui/new-item-box";
+import { PhoneField } from "@/components/ui/phone-field";
 import { TextField } from "@/components/ui/text-field";
+import { isMobilePhone, normalizePhone } from "@/lib/phone";
 import type { LearnedTerm } from "@/lib/types";
 
 type TermFormProps = {
@@ -16,6 +19,11 @@ type TermFormProps = {
   choices: TermChoices;
   onSaved: (message: string) => void;
   onClose: () => void;
+};
+
+const PROBLEMS = {
+  SHOP_TAKEN: "Toko ini sudah ada. Pilih dari daftar.",
+  PHONE_TAKEN: "Nomor HP ini sudah dipakai toko lain.",
 };
 
 const MAX_PRODUCT = 60;
@@ -39,6 +47,7 @@ export function TermForm({ term, terms, choices, onSaved, onClose }: TermFormPro
     text: term?.customerName ?? "",
     value: term?.customerId ?? null,
   });
+  const [phone, setPhone] = useState("");
   const [error, setError] = useState("");
   const [saving, startSaving] = useTransition();
   const formId = useId();
@@ -51,10 +60,12 @@ export function TermForm({ term, terms, choices, onSaved, onClose }: TermFormPro
   );
   const productError = tooLong(product.text, MAX_PRODUCT);
   const shopError = tooLong(shop.text, MAX_SHOP);
+  const isNewShop = shop.text.trim() !== "" && !shop.value;
   const valid =
     normalized.length >= 2 &&
     product.text.trim() !== "" &&
     shop.text.trim() !== "" &&
+    (!isNewShop || isMobilePhone(normalizePhone(phone))) &&
     !productError &&
     !shopError;
 
@@ -64,14 +75,14 @@ export function TermForm({ term, terms, choices, onSaved, onClose }: TermFormPro
     setError("");
     startSaving(async () => {
       try {
-        const saved = await saveLearnedTerm({
+        const problem = await saveLearnedTerm({
           id: term?.id,
           term: text,
           productName: product.value ?? product.text,
-          shop: shop.value ? { id: shop.value } : { name: shop.text },
+          shop: shop.value ? { id: shop.value } : { name: shop.text, phone },
         });
-        if (saved) onSaved(`Istilah “${normalized}” disimpan.`);
-        else setError("Nama toko ini sudah dipakai. Pilih tokonya dari daftar.");
+        if (problem) setError(PROBLEMS[problem]);
+        else onSaved(`Istilah “${normalized}” disimpan.`);
       } catch {
         setError("Belum tersimpan. Periksa koneksi, lalu coba lagi.");
       }
@@ -83,6 +94,7 @@ export function TermForm({ term, terms, choices, onSaved, onClose }: TermFormPro
       open
       onClose={onClose}
       title={title}
+      bodyClassName="min-h-120"
       footer={
         <>
           <Button disabled={saving} onClick={onClose}>
@@ -97,9 +109,8 @@ export function TermForm({ term, terms, choices, onSaved, onClose }: TermFormPro
       <form id={formId} onSubmit={save} aria-label={title} className="grid gap-5">
         {error && <Alert tone="danger">{error}</Alert>}
         <TextField
-          label="Istilah"
-          placeholder="bunga biru"
-          hint="Tanpa ukuran dan jumlah"
+          label="Istilah yang ditulis pelanggan"
+          placeholder="bc senja"
           autoComplete="off"
           autoCapitalize="none"
           maxLength={60}
@@ -108,26 +119,36 @@ export function TermForm({ term, terms, choices, onSaved, onClose }: TermFormPro
         />
         <Combobox
           label="Artinya"
-          placeholder="Pilih atau tulis nama barang"
-          newLabel="Belum ada di Stok"
+          placeholder="Ketik atau pilih barang"
+          newLabel="Barang lain"
           error={productError}
           options={choices.products.map((name) => ({ value: name, label: name }))}
           value={product}
           onValueChange={setProduct}
         />
+        {product.text.trim() && !product.value && (
+          <p role="status" className="-mt-3 text-small text-muted">
+            Barang ini belum ada di Stok.
+          </p>
+        )}
         <Combobox
-          label="Toko"
-          placeholder="Pilih atau tulis nama toko"
+          label="Toko yang memakai istilah ini"
+          placeholder="Ketik atau pilih toko"
           newLabel="Toko baru"
           error={shopError}
           options={choices.shops.map(({ id, name }) => ({ value: id, label: name }))}
           value={shop}
           onValueChange={setShop}
         />
+        {isNewShop && (
+          <NewItemBox title="Toko baru">
+            <PhoneField placeholder="0812 0000 0099" value={phone} onValueChange={setPhone} />
+          </NewItemBox>
+        )}
         {replaced && (
           <Alert tone="warning">
-            {replaced.customerName} sudah memakai istilah ini untuk {replaced.productName}. Artinya
-            akan diganti.
+            Sudah tersimpan untuk {replaced.customerName} dengan arti {replaced.productName}. Kalau
+            disimpan, arti yang lama diganti.
           </Alert>
         )}
       </form>

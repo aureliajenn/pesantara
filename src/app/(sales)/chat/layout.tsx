@@ -28,7 +28,7 @@ export default function ChatLayout({ children }: { children: React.ReactNode }) 
       title="Chat"
       listLabel="Daftar chat"
       list={
-        <Suspense fallback={<LoadingState label="Memuat daftar chat…" className="px-4" />}>
+        <Suspense fallback={<LoadingState label="Memuat daftar chat…" className="px-4 pt-4" />}>
           <ChatListLoader />
         </Suspense>
       }

@@ -87,6 +87,10 @@ export function getShopPhone(shopId: string) {
   return getAccounts().shops.find((shop) => shop.id === shopId)?.phone ?? null;
 }
 
+export function findPhoneOwner(phone: string) {
+  return getAccounts().shops.find((shop) => shop.phone === phone)?.name ?? null;
+}
+
 // Made by sales. Returns false when the phone number belongs to another shop.
 export function createShopAccount(shop: AgentShop, phone: string, password: string) {
   const { shops } = getAccounts();
@@ -96,10 +100,11 @@ export function createShopAccount(shop: AgentShop, phone: string, password: stri
 }
 
 // Whoever is signed in with the old password has to sign in again.
-export function resetShopPassword(shopId: string, password: string) {
+export function resetShopAccount(shopId: string, phone: string, password: string) {
   const { shops, sessions } = getAccounts();
   const shop = shops.find((other) => other.id === shopId);
-  if (!shop) return false;
+  if (!shop || shops.some((other) => other.phone === phone && other !== shop)) return false;
+  shop.phone = phone;
   shop.password = hashPassword(password);
   for (const [token, { role, accountId }] of sessions) {
     if (role === "agent" && accountId === shopId) sessions.delete(token);

@@ -1,3 +1,4 @@
+import { timedSteps } from "@/lib/mock-data/agent-steps";
 import {
   getFirstPrice,
   getItem,
@@ -86,6 +87,20 @@ function addUp(lines: OrderLine[], discountPercent: number) {
   return { subtotal, discountAmount, total: subtotal - discountAmount };
 }
 
+function seededSteps(orderNumber: string, lines: OrderLine[], orderedAt: number) {
+  return timedSteps(
+    [
+      ["read_order", 2400, `${lines.length} barang terbaca dari chat.`],
+      ["check_stock_and_price", 200, "Stok cukup dan harga sudah dihitung."],
+      ["lock_stock", 100, "Stok untuk pesanan ini sudah disisihkan."],
+      ["create_sales_order", 100, `${orderNumber} dibuat.`],
+      ["send_chat_reply", 300, "Balasan terkirim."],
+    ],
+    orderedAt,
+    3100,
+  );
+}
+
 export function seedOrders(shops: OrderShop[], salesName: string) {
   store.mockOrders ??= shops.flatMap((shop) =>
     (ORDERS[shop.id] ?? []).map(([daysAgo, orderNumber, ...items]): Order => {
@@ -110,6 +125,8 @@ export function seedOrders(shops: OrderShop[], salesName: string) {
         cancelReason: null,
         orderedAt: new Date(orderedAt).toISOString(),
         approvedBy: salesName,
+        replyStatus: "SENT",
+        steps: seededSteps(orderNumber, lines, orderedAt),
       };
     }),
   );
@@ -155,6 +172,8 @@ export function createOrder(card: OrderCard, shop: OrderShop, salesName: string)
     cancelReason: null,
     orderedAt: new Date().toISOString(),
     approvedBy: salesName,
+    replyStatus: "PENDING",
+    steps: [],
   };
   lockStock(order.lines);
   (store.mockOrders ??= []).push(order);

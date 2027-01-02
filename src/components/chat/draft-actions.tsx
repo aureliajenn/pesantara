@@ -3,6 +3,7 @@
 import { useState, useTransition, type Ref } from "react";
 import { redoDraft, reject } from "@/app/(sales)/chat/actions";
 import { NoteForm } from "@/components/chat/note-form";
+import { useNotice } from "@/components/layout/notice";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 
@@ -32,6 +33,7 @@ export function DraftActions({
   editButtonRef,
   notePlaceholder,
 }: DraftActionsProps) {
+  const { showNotice } = useNotice();
   const [pending, startTransition] = useTransition();
   const [form, setForm] = useState<"redo" | "reject" | null>(null);
   const [cancelled, setCancelled] = useState<"redo" | "reject" | null>(null);
@@ -59,7 +61,7 @@ export function DraftActions({
   }
 
   return (
-    <div className="@container sticky bottom-0 grid gap-3 border-t border-border-strong bg-surface p-3 lg:px-5">
+    <div className="sticky bottom-0 grid gap-3 border-t border-border-strong bg-surface px-4 pt-3 pb-4 lg:px-5">
       {problem && (
         <Alert tone="danger">
           {problem === "CHANGED"
@@ -86,7 +88,12 @@ export function DraftActions({
           submitLabel="Tolak & tutup"
           submitVariant="danger"
           pending={pending}
-          onSubmit={(reason) => run(() => reject({ customerId, reason }))}
+          onSubmit={(reason) =>
+            run(async () => {
+              await reject({ customerId, reason });
+              showNotice("Chat ditutup.");
+            })
+          }
           onCancel={cancelForm}
         />
       )}
@@ -95,7 +102,7 @@ export function DraftActions({
           {primary && (
             <Button
               variant="primary"
-              className="grow basis-full @2xl:basis-auto"
+              className="basis-full"
               loading={pending}
               data-autofocus
               disabled={primary.disabled}
@@ -105,18 +112,14 @@ export function DraftActions({
             </Button>
           )}
           {secondary && (
-            <Button
-              className="flex-auto @2xl:flex-none"
-              disabled={pending}
-              onClick={() => run(secondary.onClick)}
-            >
+            <Button className="flex-auto" disabled={pending} onClick={() => run(secondary.onClick)}>
               {secondary.label}
             </Button>
           )}
           {edit && (
             <Button
               ref={editButtonRef}
-              className="flex-auto @2xl:flex-none"
+              className="flex-auto"
               disabled={pending}
               onClick={edit.onClick}
             >
@@ -125,7 +128,7 @@ export function DraftActions({
           )}
           {notePlaceholder && (
             <Button
-              className="flex-auto @2xl:flex-none"
+              className="flex-auto"
               autoFocus={cancelled === "redo"}
               disabled={pending}
               onClick={() => openForm("redo")}
@@ -135,7 +138,7 @@ export function DraftActions({
           )}
           <Button
             variant="danger"
-            className="flex-auto @2xl:flex-none"
+            className="flex-auto"
             autoFocus={cancelled === "reject"}
             disabled={pending}
             onClick={() => openForm("reject")}

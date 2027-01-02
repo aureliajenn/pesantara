@@ -1,17 +1,25 @@
-type LogoTone = "default" | "light";
+import { useId } from "react";
+
+type LogoTone = "default" | "light" | "white";
 
 type LogoProps = {
   tone?: LogoTone;
   className?: string;
 };
 
-const TONES: Record<LogoTone, { main: string; accent: string; overlap: string }> = {
-  default: { main: "#16233a", accent: "#3473df", overlap: "#ffffff" },
-  light: { main: "#ffffff", accent: "#a9cdfb", overlap: "#1f5cc4" },
+const TONES: Record<
+  LogoTone,
+  { main: string; accent: string; overlap: string; accentLetters: string }
+> = {
+  default: { main: "#16233a", accent: "#3473df", overlap: "#ffffff", accentLetters: "#3473df" },
+  light: { main: "#ffffff", accent: "#a9cdfb", overlap: "#1f5cc4", accentLetters: "#a9cdfb" },
+  white: { main: "#ffffff", accent: "#a9cdfb", overlap: "#3473df", accentLetters: "#ffffff" },
 };
 
-const MARK_BACK = "M26 7H46A20 20 0 0 1 66 27V42A20 20 0 0 1 46 62H10A4 4 0 0 1 6 58V27A20 20 0 0 1 26 7Z";
-const MARK_FRONT = "M54 38H74A20 20 0 0 1 94 58V89A4 4 0 0 1 90 93H54A20 20 0 0 1 34 73V58A20 20 0 0 1 54 38Z";
+const MARK_BACK =
+  "M26 7H46A20 20 0 0 1 66 27V42A20 20 0 0 1 46 62H10A4 4 0 0 1 6 58V27A20 20 0 0 1 26 7Z";
+const MARK_FRONT =
+  "M54 38H74A20 20 0 0 1 94 58V89A4 4 0 0 1 90 93H54A20 20 0 0 1 34 73V58A20 20 0 0 1 54 38Z";
 const MARK_OVERLAP = "M54 38H66V42A20 20 0 0 1 46 62H34V58A20 20 0 0 1 54 38Z";
 
 const LETTERS_MAIN = [
@@ -52,8 +60,44 @@ export function Logo({ tone = "default", className = "h-7" }: LogoProps) {
           <path key={d} d={d} fill={color.main} />
         ))}
         {LETTERS_ACCENT.map((d) => (
-          <path key={d} d={d} fill={color.accent} />
+          <path key={d} d={d} fill={color.accentLetters} />
         ))}
+      </g>
+    </svg>
+  );
+}
+
+// The mark on a blue tile, like an app icon.
+export function LogoTile({ className = "size-28" }: { className?: string }) {
+  const fillId = useId();
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 100 100"
+      className={`drop-shadow-[0_12px_20px_rgb(30_70_150/0.28)] ${className}`}
+    >
+      <defs>
+        <linearGradient id={fillId} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#7db8ff" />
+          <stop offset="1" stopColor="#2b66cc" />
+        </linearGradient>
+      </defs>
+      <rect x="1" y="1" width="98" height="98" rx="26" fill={`url(#${fillId})`} />
+      <rect
+        x="3"
+        y="3"
+        width="94"
+        height="94"
+        rx="24"
+        fill="none"
+        stroke="#ffffff"
+        strokeOpacity="0.45"
+        strokeWidth="2"
+      />
+      <g transform="translate(19 19) scale(0.62)">
+        <path d={MARK_BACK} fill="#ffffff" />
+        <path d={MARK_FRONT} fill="#dbe9fd" />
+        <path d={MARK_OVERLAP} fill="#2b66cc" />
       </g>
     </svg>
   );

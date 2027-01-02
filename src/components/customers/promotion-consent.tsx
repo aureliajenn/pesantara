@@ -2,34 +2,43 @@
 
 import { useOptimistic, useState, useTransition } from "react";
 import { saveConsent } from "@/app/(sales)/pelanggan/actions";
-import { Alert } from "@/components/ui/alert";
-import { Switch } from "@/components/ui/switch";
-import { formatDate } from "@/lib/format";
-import type { PromotionConsent } from "@/lib/types";
+import { CheckIcon, CloseIcon } from "@/components/icons";
+import { useNotice } from "@/components/layout/notice";
+import { Button } from "@/components/ui/button";
+import { StatusText } from "@/components/ui/status-text";
 
-type PromotionConsentSwitchProps = {
-  customerId: string;
-  label: string;
-  accepts: boolean;
-  consent: PromotionConsent | null;
-};
+export function PromotionConsentStatus({ accepts }: { accepts: boolean }) {
+  return accepts ? (
+    <StatusText text="Bersedia menerima promosi" Icon={CheckIcon} color="text-success" />
+  ) : (
+    <StatusText text="Tidak menerima promosi" Icon={CloseIcon} color="text-foreground-soft" />
+  );
+}
 
-export function PromotionConsentSwitch({
+type PromotionConsentButtonProps = { customerId: string; customerName: string; accepts: boolean };
+
+export function PromotionConsentButton({
   customerId,
-  label,
+  customerName,
   accepts,
-  consent,
-}: PromotionConsentSwitchProps) {
+}: PromotionConsentButtonProps) {
+  const { showNotice } = useNotice();
   const [shown, setShown] = useOptimistic(accepts);
   const [failed, setFailed] = useState(false);
   const [pending, startTransition] = useTransition();
+  const label = shown ? "Catat berhenti" : "Catat bersedia";
 
-  function change(next: boolean) {
+  function change() {
     setFailed(false);
     startTransition(async () => {
-      setShown(next);
+      setShown(!accepts);
       try {
-        await saveConsent({ customerId, accepts: next });
+        await saveConsent({ customerId, accepts: !accepts });
+        showNotice(
+          accepts
+            ? `${customerName} tidak akan dikirimi promosi lagi.`
+            : `${customerName} bisa dikirimi promosi lagi.`,
+        );
       } catch {
         setFailed(true);
       }
@@ -37,20 +46,14 @@ export function PromotionConsentSwitch({
   }
 
   return (
-    <div className="grid gap-3">
-      <Switch
-        label={label}
-        hint={
-          consent
-            ? `${consent.source}, ${formatDate(consent.recordedAt)}`
-            : "Belum pernah diubah"
-        }
-        checked={shown}
-        disabled={pending}
-        onChange={(event) => change(event.target.checked)}
-      />
+    <div className="grid justify-items-start gap-1">
+      <Button aria-label={`${label}, ${customerName}`} disabled={pending} onClick={change}>
+        {label}
+      </Button>
       {failed && (
-        <Alert tone="danger">Izin belum tersimpan. Periksa koneksi, lalu coba lagi.</Alert>
+        <p role="alert" className="text-small text-danger">
+          Belum tersimpan. Coba lagi.
+        </p>
       )}
     </div>
   );

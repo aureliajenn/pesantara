@@ -188,13 +188,19 @@ export function addStock(
   return "SAVED";
 }
 
-export function addProduct(product: NewProduct): StockChangeResult {
-  const { sku, productName, variant, price, quantity } = product;
+export function findProductProblem(product: NewProduct): "SKU_TAKEN" | "NAME_TAKEN" | null {
   const name = fullName(product).toLowerCase();
-  if (isItem(sku)) return "SKU_TAKEN";
+  if (isItem(product.sku)) return "SKU_TAKEN";
   if (Object.values(getStock()).some((item) => fullName(item).toLowerCase() === name)) {
     return "NAME_TAKEN";
   }
+  return null;
+}
+
+export function addProduct(product: NewProduct): StockChangeResult {
+  const problem = findProductProblem(product);
+  if (problem) return problem;
+  const { sku, productName, variant, price, quantity } = product;
   getStock()[sku] = {
     productName,
     variant,

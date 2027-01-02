@@ -8,30 +8,35 @@ import {
   savePromotion,
 } from "@/app/(sales)/promosi/actions";
 import { ProcessSteps } from "@/components/chat/process-steps";
+import { useNotice } from "@/components/layout/notice";
 import { MessagePreview } from "@/components/promotions/message-preview";
+import { PromotionDelivery } from "@/components/promotions/promotion-delivery";
 import { PromotionForm } from "@/components/promotions/promotion-form";
-import { PromotionStatusText } from "@/components/promotions/promotion-status";
+import { PromotionItems } from "@/components/promotions/promotion-items";
+import { PromotionStatusPill } from "@/components/promotions/promotion-status";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ButtonLink } from "@/components/ui/button-link";
+import { DetailList } from "@/components/ui/detail-list";
 import { Modal } from "@/components/ui/modal";
+import { EmptyState } from "@/components/ui/states";
 import { TextField } from "@/components/ui/text-field";
 import { formatDayAndMonth, formatRupiah } from "@/lib/format";
-import type { Promotion, PromotionProduct, PromotionShop } from "@/lib/types";
+import type { Promotion, PromotionItem, PromotionProduct, PromotionShop } from "@/lib/types";
 
 const REJECT_REASONS = ["Stok sudah dijanjikan", "Pelanggan baru saja memesan"];
 
-const BLOCKED = {
-  OPTED_OUT: "Toko ini tidak menerima promosi, jadi pesannya tidak bisa dikirim.",
-  OUT_OF_STOCK: "Stok salah satu barangnya sudah habis, jadi pesannya tidak bisa dikirim.",
-};
-
-const DELIVERY = {
-  PENDING: "Sedang dikirim",
-  SENT: "Terkirim, belum dibaca",
-  READ: "Sudah dibaca",
-  FAILED: "Belum sampai ke pelanggan",
-};
+function describeItem(item: PromotionItem) {
+  return [
+    { label: "Barang", value: `${item.itemName} (${item.sku})` },
+    { label: "Harga satuan", value: formatRupiah(item.unitPrice) },
+    { label: "Diskon", value: `${item.discountPercent}%, jadi ${formatRupiah(item.offerPrice)}` },
+    {
+      label: "Stok di gudang",
+      value: `${item.onHand} buah, mengendap ${item.daysInWarehouse} hari`,
+    },
+  ];
+}
 
 type PromotionDetailsProps = {
   promotion: Promotion;
@@ -48,11 +53,13 @@ export function PromotionDetails({
   validUntil,
   onClose,
 }: PromotionDetailsProps) {
-  const { id, status, items, blockedReason } = promotion;
+  const { id, status, items, blockedReason, customerName, deliveryStatus } = promotion;
+  const { showNotice } = useNotice();
   const [mode, setMode] = useState<"view" | "edit" | "reject">("view");
   const [reason, setReason] = useState("");
   const [problem, setProblem] = useState<"CHANGED" | "FAILED" | null>(null);
   const [pending, startTransition] = useTransition();
+  const shop = shops.find((other) => other.id === promotion.customerId);
   const proposed = status === "PROPOSED";
   const canSend = proposed || status === "SEND_FAILED";
   const rejecting = mode === "reject" && proposed;
@@ -78,29 +85,27 @@ export function PromotionDetails({
     run(() => approvePromotion({ id, expectedMessage: promotion.message }));
   }
 
-  if (mode === "edit" && proposed) {
-    return (
-      <PromotionForm
-        title="Ubah promosi"
-        submitLabel="Simpan perubahan"
-        shops={shops}
-        products={products}
-        promotion={promotion}
-        initialItems={items}
-        validUntil={validUntil}
-        onSubmit={async (_, nextItems) => {
-          const saved = await savePromotion({ id, items: nextItems });
-          if (saved) setMode("view");
-          return saved;
-        }}
-        onBack={() => setMode("view")}
-        onClose={onClose}
-      />
-    );
+  function reject() {
+    run(async () => {
+      const rejected = await declinePromotion({ id, reason });
+      if (rejected) {
+        showNotice(`Usulan untuk ${customerName} ditolak. Tidak ada pesan yang dikirim.`);
+        onClose();
+      }
+      return rejected;
+    });
   }
 
-  const details = [
+  const facts = [
     { label: "Alasan", value: promotion.reason },
+    ...(shop && proposed
+      ? [
+          {
+            label: "Izin promosi",
+            value: shop.acceptsPromotions ? "Bersedia menerima promosi" : "Tidak menerima promosi",
+          },
+        ]
+      : []),
     {
       label: "Masa berlaku",
       value: promotion.validUntil
@@ -109,24 +114,66 @@ export function PromotionDetails({
           ? "Tidak berlaku"
           : "7 hari sejak dikirim",
     },
-    ...(promotion.deliveryStatus
-      ? [{ label: "Pengiriman", value: DELIVERY[promotion.deliveryStatus] }]
-      : []),
-    ...(promotion.answer ? [{ label: "Jawaban pelanggan", value: promotion.answer }] : []),
     ...(promotion.note ? [{ label: "Catatan", value: promotion.note }] : []),
+    ...(promotion.answer ? [{ label: "Jawaban pelanggan", value: promotion.answer }] : []),
   ];
+
+  if (mode === "edit" && proposed) {
+    return (
+      <PromotionForm
+        title="Usulan promosi"
+        aside={<PromotionStatusPill status={status} />}
+        details={facts}
+        submitLabel="Simpan perubahan"
+        shops={shops}
+        products={products}
+        promotion={promotion}
+        initialItems={items}
+        validUntil={validUntil}
+        onSubmit={async ({ items: nextItems }) => {
+          const saved = await savePromotion({ id, items: nextItems });
+          if (saved) setMode("view");
+          return saved ? null : "CHANGED";
+        }}
+        onBack={() => setMode("view")}
+        onClose={onClose}
+      />
+    );
+  }
+
+  if (proposed && blockedReason === "OUT_OF_STOCK") {
+    return (
+      <Modal
+        open
+        onClose={onClose}
+        title="Usulan promosi"
+        description={customerName}
+        aside={<PromotionStatusPill status={status} />}
+        size="lg"
+      >
+        <EmptyState
+          title="Pesan tidak bisa dibuat"
+          description="Stok bebas salah satu barangnya sudah habis, jadi promosinya tidak bisa dikirim."
+          className="px-0! py-0!"
+          action={
+            <div className="flex flex-wrap justify-center gap-2">
+              <ButtonLink href="/stok">Lihat stok</ButtonLink>
+              <Button variant="primary" onClick={() => changeMode("edit")}>
+                Ganti barang
+              </Button>
+            </div>
+          }
+        />
+      </Modal>
+    );
+  }
 
   const footer = rejecting ? (
     <>
       <Button disabled={pending} onClick={() => changeMode("view")}>
-        Kembali
+        Batal
       </Button>
-      <Button
-        variant="danger"
-        loading={pending}
-        disabled={!reason.trim()}
-        onClick={() => run(() => declinePromotion({ id, reason }))}
-      >
+      <Button variant="danger" loading={pending} disabled={!reason.trim()} onClick={reject}>
         Tolak usulan
       </Button>
     </>
@@ -138,31 +185,18 @@ export function PromotionDetails({
       <Button disabled={pending} onClick={() => changeMode("edit")}>
         Ubah
       </Button>
-      <Button
-        variant="primary"
-        loading={pending}
-        disabled={blockedReason !== null}
-        onClick={send}
-      >
+      <Button variant="primary" loading={pending} disabled={blockedReason !== null} onClick={send}>
         Setujui dan kirim
       </Button>
     </>
   ) : (
     <>
-      <ButtonLink href={`/chat/${promotion.customerId}`}>Buka chat</ButtonLink>
+      {promotion.sentAt && (
+        <ButtonLink href={`/chat/${promotion.customerId}`}>Lihat di chat</ButtonLink>
+      )}
       {status === "REJECTED_BY_SALES" && (
         <Button loading={pending} onClick={() => run(() => reopenPromotion(id))}>
           Kembalikan ke usulan
-        </Button>
-      )}
-      {status === "SEND_FAILED" && (
-        <Button
-          variant="primary"
-          loading={pending}
-          disabled={blockedReason !== null}
-          onClick={send}
-        >
-          Kirim ulang
         </Button>
       )}
     </>
@@ -173,11 +207,12 @@ export function PromotionDetails({
       open
       onClose={onClose}
       title={proposed ? "Usulan promosi" : "Rincian promosi"}
-      description={promotion.customerName}
+      description={customerName}
+      aside={<PromotionStatusPill status={status} />}
       size="lg"
       footer={footer}
     >
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
         <div className="grid grid-cols-1 content-start gap-5">
           {problem && (
             <Alert tone="danger">
@@ -186,37 +221,16 @@ export function PromotionDetails({
                 : "Permintaan gagal. Periksa koneksi, lalu coba lagi."}
             </Alert>
           )}
-          {canSend && blockedReason && <Alert tone="warning">{BLOCKED[blockedReason]}</Alert>}
-          {status === "SEND_FAILED" && (
-            <Alert tone="danger">Pelanggan belum menerima pesan ini.</Alert>
-          )}
-          <PromotionStatusText status={status} />
-          <ul aria-label="Barang" className="grid grid-cols-1 gap-3">
-            {items.map((item) => (
-              <li key={item.sku} className="flex items-baseline justify-between gap-4">
-                <div className="min-w-0">
-                  <p className="font-semibold">{item.itemName}</p>
-                  <p className="text-small text-muted">
-                    {item.sku}, {item.onHand} buah, {item.daysInWarehouse} hari di gudang
-                  </p>
-                </div>
-                <div className="shrink-0 text-right">
-                  <p className="font-semibold">Diskon {item.discountPercent}%</p>
-                  <p className="text-small text-muted">
-                    {formatRupiah(item.unitPrice)} jadi {formatRupiah(item.offerPrice)}
-                  </p>
-                </div>
-              </li>
-            ))}
-          </ul>
-          <dl className="grid grid-cols-1 gap-3 border-t border-border pt-4">
-            {details.map(({ label, value }) => (
-              <div key={label} className="grid gap-x-4 md:grid-cols-[9rem_minmax(0,1fr)]">
-                <dt className="text-muted">{label}</dt>
-                <dd className="wrap-anywhere">{value}</dd>
-              </div>
-            ))}
-          </dl>
+          {items.length > 1 && <PromotionItems items={items} />}
+          <DetailList items={[...(items.length > 1 ? [] : describeItem(items[0])), ...facts]} />
+          <details className="border-t border-border pt-2">
+            <summary className="flex min-h-11 w-fit cursor-pointer items-center font-medium text-link focus-visible:outline-2 focus-visible:outline-primary lg:min-h-9">
+              Lihat proses
+            </summary>
+            <div className="pt-3">
+              <ProcessSteps steps={promotion.steps} />
+            </div>
+          </details>
           {rejecting && (
             <div className="grid grid-cols-1 gap-3 border-t border-border pt-4">
               <TextField
@@ -236,25 +250,63 @@ export function PromotionDetails({
               </div>
             </div>
           )}
-          <details className="border-t border-border pt-2">
-            <summary className="min-h-11 cursor-pointer content-center font-medium text-link focus-visible:outline-2 focus-visible:outline-primary lg:min-h-9">
-              Lihat proses
-            </summary>
-            <div className="pt-3">
-              <ProcessSteps steps={promotion.steps} />
-            </div>
-          </details>
         </div>
-        <section aria-label="Pesan promosi" className="grid grid-cols-1 content-start gap-3">
-          <h3 className="text-emphasis font-semibold">
-            {canSend ? "Pratinjau pesan" : "Pesan promosi"}
+        <section
+          aria-label="Pesan promosi"
+          className="grid grid-cols-1 content-start gap-4 max-md:order-first"
+        >
+          <h3 className="text-small font-semibold text-muted">
+            {proposed ? "Pratinjau pesan" : "Pesan promosi"}
           </h3>
           {promotion.sentWithReply ? (
             <p className="rounded-2xl bg-background p-4">
-              Tawaran ini dikirim di dalam balasan pesanan, bukan sebagai pesan tersendiri.
+              Tawaran ini dikirim di dalam balasan pesanan, bukan sebagai pesan promosi tersendiri.
             </p>
           ) : (
-            <MessagePreview text={promotion.message} />
+            <MessagePreview
+              text={promotion.message}
+              sentAt={promotion.sentAt}
+              deliveryStatus={deliveryStatus}
+              answer={promotion.answer}
+            />
+          )}
+          {canSend && blockedReason === "OPTED_OUT" && (
+            <Alert
+              tone="warning"
+              title="Pelanggan tidak menerima promosi"
+              showIcon={false}
+              action={
+                <ButtonLink href={`/pelanggan/${promotion.customerId}`}>Lihat izin</ButtonLink>
+              }
+            >
+              Pesan promosi tidak bisa dikirim ke toko ini.
+            </Alert>
+          )}
+          {canSend && blockedReason === "OUT_OF_STOCK" && (
+            <Alert
+              tone="warning"
+              title="Pesan tidak bisa dibuat"
+              action={<ButtonLink href="/stok">Lihat stok</ButtonLink>}
+            >
+              Stok bebas salah satu barangnya sudah habis, jadi promosinya tidak bisa dikirim.
+            </Alert>
+          )}
+          {!promotion.sentWithReply && deliveryStatus && deliveryStatus !== "FAILED" && (
+            <PromotionDelivery status={deliveryStatus} />
+          )}
+          {status === "SEND_FAILED" && (
+            <Alert
+              tone="danger"
+              title="Gagal dikirim"
+              showIcon={false}
+              action={
+                <Button loading={pending} disabled={blockedReason !== null} onClick={send}>
+                  Kirim ulang
+                </Button>
+              }
+            >
+              Pesan ini belum sampai. Pelanggan belum menerima apa pun.
+            </Alert>
           )}
         </section>
       </div>

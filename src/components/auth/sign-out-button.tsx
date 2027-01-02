@@ -7,7 +7,7 @@ export function SignOutButton({ role, className = "" }: { role: SessionRole; cla
     <form action={signOut.bind(null, role)} className={className}>
       <button
         type="submit"
-        className="flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-full px-3 text-muted transition-colors hover:bg-background hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary lg:min-h-9"
+        className={`flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-full px-3 transition-colors hover:bg-menu-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${role === "agent" ? "font-medium lg:min-h-8" : "text-muted hover:text-foreground lg:min-h-9"}`}
       >
         <LogOutIcon className="size-4.5 text-danger" />
         Keluar
