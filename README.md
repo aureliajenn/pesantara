@@ -98,7 +98,7 @@ One app, one language, and one database, so every part is easy to explain.
 | Styling | Tailwind CSS 4.3.3 |
 | Database | PostgreSQL 17, Drizzle ORM 0.45.4 |
 | Data validation | Zod 4.6.7 |
-| Testing | Vitest 5.1.2 |
+| Testing | Vitest 5.1.2, PGlite 0.6.4 |
 | LLM | _Coming soon_ |
 
 ---
@@ -137,6 +137,7 @@ One app, one language, and one database, so every part is easy to explain.
 
    ```bash
    npm run db:up
+   npm run db:migrate
    npm run dev
    ```
 
