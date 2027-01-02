@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
+import { CloseIcon } from "@/components/icons";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 
@@ -36,8 +37,14 @@ export function NoticeProvider({ children }: { children: ReactNode }) {
           tone="success"
           className="mx-5 my-3 shrink-0"
           action={
-            <Button variant="ghost" onClick={actions.hideNotice}>
-              Tutup
+            <Button
+              iconOnly
+              variant="ghost"
+              aria-label="Tutup pesan"
+              title="Tutup pesan"
+              onClick={actions.hideNotice}
+            >
+              <CloseIcon />
             </Button>
           }
         >

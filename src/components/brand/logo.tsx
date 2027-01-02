@@ -1,15 +1,19 @@
 import { useId } from "react";
 
-type LogoTone = "default" | "light";
+type LogoTone = "default" | "light" | "white";
 
 type LogoProps = {
   tone?: LogoTone;
   className?: string;
 };
 
-const TONES: Record<LogoTone, { main: string; accent: string; overlap: string }> = {
-  default: { main: "#16233a", accent: "#3473df", overlap: "#ffffff" },
-  light: { main: "#ffffff", accent: "#a9cdfb", overlap: "#1f5cc4" },
+const TONES: Record<
+  LogoTone,
+  { main: string; accent: string; overlap: string; accentLetters: string }
+> = {
+  default: { main: "#16233a", accent: "#3473df", overlap: "#ffffff", accentLetters: "#3473df" },
+  light: { main: "#ffffff", accent: "#a9cdfb", overlap: "#1f5cc4", accentLetters: "#a9cdfb" },
+  white: { main: "#ffffff", accent: "#a9cdfb", overlap: "#3473df", accentLetters: "#ffffff" },
 };
 
 const MARK_BACK =
@@ -56,7 +60,7 @@ export function Logo({ tone = "default", className = "h-7" }: LogoProps) {
           <path key={d} d={d} fill={color.main} />
         ))}
         {LETTERS_ACCENT.map((d) => (
-          <path key={d} d={d} fill={color.accent} />
+          <path key={d} d={d} fill={color.accentLetters} />
         ))}
       </g>
     </svg>

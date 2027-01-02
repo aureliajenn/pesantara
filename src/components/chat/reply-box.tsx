@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, type FormEvent, type KeyboardEvent, type RefObject } from "react";
 import { ReplyOffer } from "@/components/chat/reply-offer";
-import { SendIcon } from "@/components/icons";
+import { EditIcon, SendIcon } from "@/components/icons";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { formatRupiah } from "@/lib/format";
@@ -64,7 +64,10 @@ export function ReplyBox({
       {draft && (
         <>
           <div className="flex items-center justify-between gap-3 pl-3">
-            <p className="font-semibold">{draft.title}</p>
+            <p className="flex items-center gap-2 font-semibold text-link-strong">
+              <EditIcon className="size-4" />
+              {draft.title}
+            </p>
             <Button variant="ghost" onClick={draft.onCancel}>
               Batal
             </Button>

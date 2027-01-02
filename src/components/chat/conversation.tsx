@@ -241,7 +241,7 @@ export function Conversation({ conversation }: { conversation: ConversationData 
           onTextChange={(body) => setEditedDraft({ ...draftReply, body })}
           onSend={() => sendDrafted({ ...draftReply, body: draftReply.body.trim() })}
           draft={{
-            title: question ? "Ubah pertanyaan untuk pelanggan" : "Ubah balasan untuk pelanggan",
+            title: question ? "Mengubah pertanyaan" : "Mengubah balasan",
             offers: draftReply.offers,
             orderTotal: cardText ? null : draftReply.orderTotal,
             onRemoveOffer: (sku) =>

@@ -10,12 +10,12 @@ import { CheckIcon, PlusIcon, PromotionIcon } from "@/components/icons";
 import {
   OrderLineFields,
   quantityError,
-  RemoveButton,
   toNumber,
   type OrderLineDraft,
 } from "@/components/orders/order-line-fields";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { RemoveButton } from "@/components/ui/remove-button";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Switch } from "@/components/ui/switch";
 import { TextField } from "@/components/ui/text-field";
@@ -293,7 +293,8 @@ export function OrderEditForm({
                         }
                       />
                       <RemoveButton
-                        aria-label={`Hapus tawaran ${offer.itemName}`}
+                        label={`Hapus tawaran ${offer.itemName}`}
+                        className="mt-6 self-start lg:min-h-9 lg:min-w-9"
                         onClick={() => {
                           change({
                             ...form,
@@ -301,9 +302,7 @@ export function OrderEditForm({
                           });
                           addButtonRef.current?.focus({ preventScroll: true });
                         }}
-                      >
-                        Hapus tawaran
-                      </RemoveButton>
+                      />
                     </div>
                   </OfferItem>
                 )

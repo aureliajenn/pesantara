@@ -1,5 +1,4 @@
-import type { ComponentProps } from "react";
-import { Button } from "@/components/ui/button";
+import { RemoveButton } from "@/components/ui/remove-button";
 import { SelectField } from "@/components/ui/select-field";
 import { TextField } from "@/components/ui/text-field";
 import type { ItemOption } from "@/lib/types";
@@ -17,10 +16,6 @@ export function quantityError({ sku, quantity }: OrderLineDraft, itemOptions: It
   const value = toNumber(quantity);
   if (!(value >= 1)) return "Isi jumlah minimal 1.";
   if (value > freeStock) return `Stok tersedia ${freeStock} buah.`;
-}
-
-export function RemoveButton(props: ComponentProps<"button">) {
-  return <Button variant="danger" className="mt-6 self-start lg:min-h-9" {...props} />;
 }
 
 type OrderLineFieldsProps = {
@@ -66,9 +61,11 @@ export function OrderLineFields({
         value={line.quantity}
         onChange={(event) => onChange({ quantity: event.target.value })}
       />
-      <RemoveButton aria-label={`Hapus barang ${position}`} onClick={onRemove}>
-        Hapus
-      </RemoveButton>
+      <RemoveButton
+        label={`Hapus barang ${position}`}
+        className="mt-6 self-start lg:min-h-9 lg:min-w-9"
+        onClick={onRemove}
+      />
     </div>
   );
 }
