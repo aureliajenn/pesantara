@@ -9,6 +9,7 @@ type ConversationHeaderProps = {
   action?: ReactNode;
   backHref?: string;
   backLabel?: string;
+  className?: string;
 };
 
 export function ConversationHeader({
@@ -18,9 +19,12 @@ export function ConversationHeader({
   action,
   backHref = "/chat",
   backLabel = "Kembali ke daftar chat",
+  className = "bg-[#f9fbfe]/94 lg:min-h-14",
 }: ConversationHeaderProps) {
   return (
-    <header className="flex min-h-14 shrink-0 items-center gap-1 border-b border-border px-2 lg:px-6">
+    <header
+      className={`flex min-h-15 shrink-0 items-center gap-1 px-2 shadow-bar lg:px-6 ${className}`}
+    >
       <Link
         href={backHref}
         aria-label={backLabel}
@@ -30,7 +34,7 @@ export function ConversationHeader({
       </Link>
       {leading}
       <div className={`min-w-0 flex-1 ${leading ? "pl-2" : ""}`}>
-        {title && <h2 className="truncate text-heading font-bold">{title}</h2>}
+        {title && <h2 className="truncate text-heading font-bold tracking-[-0.01em]">{title}</h2>}
         {detail && <p className="text-small text-muted">{detail}</p>}
       </div>
       {action}

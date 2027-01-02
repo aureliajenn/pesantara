@@ -20,6 +20,7 @@ export function AgentSignInForm() {
         onSubmit={() => signInAsAgent({ phone, password })}
       >
         <TextField
+          size="lg"
           label="Nomor HP"
           type="tel"
           inputMode="tel"
@@ -28,6 +29,7 @@ export function AgentSignInForm() {
           onChange={(event) => setPhone(event.target.value)}
         />
         <PasswordField
+          size="lg"
           label="Kata sandi"
           autoComplete="current-password"
           value={password}

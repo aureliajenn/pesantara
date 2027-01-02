@@ -16,19 +16,17 @@ function SellerItem({ seller, active }: { seller: SellerSummary; active: boolean
     <Link
       href={`/agen/${seller.id}`}
       aria-current={active ? "page" : undefined}
-      className="flex min-h-16 items-center gap-3 rounded-2xl px-3 py-2 transition-colors hover:bg-background focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary aria-[current=page]:bg-primary-soft"
+      className="flex min-h-16 items-center gap-3 rounded-2xl px-3 py-2 transition-colors hover:bg-background focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary aria-[current=page]:bg-menu-active"
     >
       <SellerAvatar seller={seller} />
       <span className="grid min-w-0 flex-1 gap-0.5">
-        <span className="truncate font-semibold">{seller.name}</span>
+        <span className="truncate text-emphasis leading-tight font-semibold">{seller.name}</span>
         <span className="truncate text-small text-muted">
-          {lastMessage
-            ? `${lastMessage.sender === "CUSTOMER" ? "Anda: " : ""}${lastMessage.text}`
-            : `${seller.goods}, ${seller.city}`}
+          {lastMessage ? lastMessage.text : `${seller.goods}, ${seller.city}`}
         </span>
       </span>
       {lastMessage && (
-        <span className="grid shrink-0 justify-items-end gap-0.5 self-stretch py-0.5">
+        <span className="grid shrink-0 justify-items-end gap-0.5 content-center">
           <time dateTime={lastMessage.createdAt} className="text-small text-muted">
             {formatChatTime(lastMessage.createdAt)}
           </time>
@@ -61,7 +59,7 @@ export function SellerList({ sellers }: { sellers: SellerSummary[] }) {
 
   return (
     <>
-      <div className="shrink-0 px-4 py-2">
+      <div className="shrink-0 px-3 pt-1 pb-2">
         <SearchField
           id={SELLER_SEARCH_ID}
           label="Cari penjual"

@@ -1,3 +1,4 @@
+import { formatDayAndShortMonth } from "@/lib/format";
 import { salesStep, timedSteps } from "@/lib/mock-data/agent-steps";
 import { getItem } from "@/lib/mock-data/stock";
 import { promotionMessage } from "@/lib/promotion-message";
@@ -34,6 +35,8 @@ type SeededPromotion = Pick<StoredPromotion, "customerId" | "reason" | "status">
   answer?: string;
   reply?: string;
   note?: string;
+  // Ends the note with the day on which it was sent.
+  noteWithDate?: boolean;
 };
 
 const SEEDED: SeededPromotion[] = [
@@ -64,7 +67,7 @@ const SEEDED: SeededPromotion[] = [
     reason: "Sprei biru ukuran King ada di semua pesanannya.",
     status: "SENT",
     sentDaysAgo: 3,
-    note: "Disetujui Rani.",
+    note: "Disetujui Rani", noteWithDate: true,
   },
   {
     customerId: "teratai",
@@ -72,7 +75,7 @@ const SEEDED: SeededPromotion[] = [
     reason: "Pernah membeli bedcover.",
     status: "SEND_FAILED",
     sentDaysAgo: 2,
-    note: "Disetujui Rani.",
+    note: "Disetujui Rani", noteWithDate: true,
   },
   {
     customerId: "kenanga",
@@ -81,7 +84,7 @@ const SEEDED: SeededPromotion[] = [
     status: "USED",
     sentDaysAgo: 15,
     answer: "Mau",
-    note: "Dipakai di INV-0436.",
+    note: "Dipakai di INV-0436",
   },
   {
     customerId: "anggrek",
@@ -98,7 +101,7 @@ const SEEDED: SeededPromotion[] = [
     sentDaysAgo: 4,
     answer: "Tidak dulu",
     reply: "Baik Kak, terima kasih. Kabari saja kalau butuh.",
-    note: "Dijawab pelanggan.",
+    note: "Dijawab pelanggan", noteWithDate: true,
   },
   {
     customerId: "dahlia",
@@ -106,7 +109,7 @@ const SEEDED: SeededPromotion[] = [
     reason: "Sprei biru ada di semua pesanannya.",
     status: "EXPIRED",
     sentDaysAgo: 19,
-    note: "Tidak dijawab pelanggan.",
+    note: "Tidak dijawab pelanggan",
   },
 ];
 
@@ -139,6 +142,10 @@ function seed(): StoredPromotion[] {
   return SEEDED.map((promotion, index) => {
     const { customerId, items, reason, status, sentDaysAgo, answer, note } = promotion;
     const sentAt = sentDaysAgo ? now - sentDaysAgo * DAY_MS : null;
+    const sentDay =
+      promotion.noteWithDate && sentAt
+        ? `, ${formatDayAndShortMonth(new Date(sentAt).toISOString())}`
+        : "";
     return {
       id: `P-${index + 1}`,
       customerId,
@@ -149,7 +156,7 @@ function seed(): StoredPromotion[] {
       messageId: promotionMessageId(`P-${index + 1}`),
       sentWithReply: false,
       answer: answer ?? null,
-      note: note ?? null,
+      note: note ? note + sentDay : null,
       steps: searchSteps((sentAt ?? now) - 60 * 60 * 1000, 6000, reason),
     };
   });
@@ -161,7 +168,7 @@ export function getPromotionStore() {
     const open = promotion.status === "SENT" || promotion.status === "ACCEPTED";
     if (!open || Date.parse(validUntil(promotion)) > Date.now()) continue;
     promotion.status = "EXPIRED";
-    promotion.note = "Lewat 7 hari tanpa dipakai.";
+    promotion.note = "Lewat 7 hari tanpa dipakai";
   }
   return promotions;
 }
@@ -244,7 +251,7 @@ export function setPromotionConsent(customerId: string, accepts: boolean, source
   if (accepts) return;
   for (const promotion of usablePromotions(customerId)) {
     promotion.status = "DECLINED";
-    promotion.note = "Toko berhenti menerima promosi.";
+    promotion.note = "Toko berhenti menerima promosi";
   }
 }
 
@@ -275,7 +282,7 @@ export function recordAnswer(
 ) {
   promotion.status = status;
   promotion.answer = text;
-  promotion.note = "Dijawab pelanggan.";
+  promotion.note = `Dijawab pelanggan, ${formatDayAndShortMonth(new Date().toISOString())}`;
   logPromotion(promotion, "Dijawab pelanggan", text, shopName);
 }
 
@@ -297,7 +304,7 @@ export function markPromotionsUsed(customerId: string, skus: string[], orderNumb
   for (const promotion of usablePromotions(customerId)) {
     if (!promotion.items.some(({ sku }) => skus.includes(sku))) continue;
     promotion.status = "USED";
-    promotion.note = `Dipakai di ${orderNumber}.`;
+    promotion.note = `Dipakai di ${orderNumber}`;
     logPromotion(promotion, "Dipakai", `Diskonnya masuk ke ${orderNumber}.`, "Sistem");
   }
 }
@@ -327,6 +334,6 @@ export function addSentOffer(
   promotion.sentAt = new Date().toISOString();
   promotion.messageId = messageId;
   promotion.sentWithReply = true;
-  promotion.note = `Dikirim bersama balasan ${orderNumber}.`;
+  promotion.note = `Dikirim bersama balasan ${orderNumber}`;
   logPromotion(promotion, "Dikirim sales", promotion.note, "Rani");
 }

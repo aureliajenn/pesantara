@@ -1,5 +1,5 @@
 import { listShops } from "@/lib/mock-data/chats";
-import { addShop } from "@/lib/mock-data/customers";
+import { addShopWithPhone, findShopProblem, type ShopProblem } from "@/lib/mock-data/customers";
 import { getTerms, isInStock, saveTerm } from "@/lib/mock-data/learned-terms";
 import { acceptsPromotions, getPromotionConsent } from "@/lib/mock-data/promotions";
 import { getItem, getSkus } from "@/lib/mock-data/stock";
@@ -36,15 +36,23 @@ export async function getShopConsents(): Promise<ShopConsent[]> {
     .sort((a, b) => a.customerName.localeCompare(b.customerName));
 }
 
-// The shop is an id, or the name of a shop that does not exist yet.
+// The shop is an id, or the name and phone of a shop that does not exist yet.
+// Returns why that new shop was refused, or null when the term is saved.
 export async function storeTerm(
-  shop: { id: string } | { name: string },
+  shop: { id: string } | { name: string; phone: string },
   term: string,
   productName: string,
   id?: string,
-): Promise<boolean> {
-  const known = "id" in shop ? listShops().find((other) => other.id === shop.id) : addShop(shop.name);
-  if (!known) return false;
+): Promise<ShopProblem | null> {
+  if (!("id" in shop)) {
+    const problem = findShopProblem(shop.name, shop.phone);
+    if (problem) return problem;
+  }
+  const known =
+    "id" in shop
+      ? listShops().find((other) => other.id === shop.id)
+      : addShopWithPhone(shop.name, shop.phone);
+  if (!known) return "SHOP_TAKEN";
   saveTerm(known.id, { term, productName }, "MANUAL", id);
-  return true;
+  return null;
 }

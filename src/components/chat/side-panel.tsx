@@ -27,9 +27,9 @@ export function SidePanel({ id, title, onClose, children }: SidePanelProps) {
       }}
       className="absolute inset-y-0 right-0 z-10 flex w-full flex-col border-border bg-surface md:w-90 md:border-l md:shadow-popup xl:static xl:w-80 xl:shrink-0 xl:shadow-none"
     >
-      <header className="flex min-h-14 shrink-0 items-center justify-between gap-3 border-b border-border pr-2 pl-4 lg:pl-5">
+      <header className="flex min-h-15 shrink-0 items-center justify-between gap-3 pr-2 shadow-bar lg:min-h-14 pl-4 lg:pl-5">
         <h2 className="text-heading font-bold">{title}</h2>
-        <Button ref={closeRef} variant="ghost" iconOnly aria-label="Tutup panel" onClick={onClose}>
+        <Button ref={closeRef} iconOnly aria-label="Tutup panel" onClick={onClose}>
           <CloseIcon />
         </Button>
       </header>

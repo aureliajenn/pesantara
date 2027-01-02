@@ -14,6 +14,7 @@ import { QuestionCard, WaitingCard } from "@/components/chat/question-card";
 import { ReplyBox } from "@/components/chat/reply-box";
 import { REQUEST_STATUS } from "@/components/chat/request-labels";
 import { StaleDraft } from "@/components/chat/stale-draft";
+import { useNotice } from "@/components/layout/notice";
 import { EmptyState } from "@/components/ui/states";
 import { useOutbox } from "@/hooks/use-outbox";
 import { groupByDay } from "@/lib/group-by-day";
@@ -30,7 +31,8 @@ type TimelineItem =
 
 // Drafts come from a card: a question or an answer, or the reply for an approved order.
 type Outgoing = {
-  draft?: { kind: "card" } | { kind: "orderReply"; body: string; offerSkus: string[] };
+  draft?:
+    { kind: "question" | "answer" } | { kind: "orderReply"; body: string; offerSkus: string[] };
 };
 
 // Space kept above a tall card so the latest messages stay visible.
@@ -49,6 +51,7 @@ export function Conversation({ conversation }: { conversation: ConversationData 
   const { orderCard, changeCard, outcomes, staleDrafts, status } = conversation;
   const scrollRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
+  const { showNotice } = useNotice();
   const outbox = useOutbox<Outgoing>("SALES", conversation.messages, async (message) => {
     const target = { customerId, messageId: message.id };
     if (message.draft?.kind === "orderReply") {
@@ -59,6 +62,8 @@ export function Conversation({ conversation }: { conversation: ConversationData 
     } else {
       await sendReply({ ...target, text: message.text });
     }
+    const subject = message.draft?.kind === "question" ? "Pesan" : "Balasan";
+    showNotice(`${subject} terkirim ke ${customerName}.`);
   });
   const [text, setText] = useState("");
   const [editedDraft, setEditedDraft] = useState<OrderReply | null>(null);
@@ -67,14 +72,12 @@ export function Conversation({ conversation }: { conversation: ConversationData 
   const messageCount = conversation.messages.length + unsaved.length;
   const timeline = [
     ...conversation.messages.map(messageItem),
-    ...outcomes.map(
-      (outcome): TimelineItem => ({
-        type: "outcome",
-        id: `outcome-${outcome.closedAt}`,
-        at: outcome.closedAt,
-        outcome,
-      }),
-    ),
+    ...outcomes.map((outcome): TimelineItem => ({
+      type: "outcome",
+      id: `outcome-${outcome.closedAt}`,
+      at: outcome.closedAt,
+      outcome,
+    })),
   ].sort((a, b) => a.at.localeCompare(b.at));
   timeline.push(...unsaved.map(messageItem));
   const sendingDraft = unsaved.some((message) => message.draft);
@@ -83,6 +86,7 @@ export function Conversation({ conversation }: { conversation: ConversationData 
   const cardText = question?.question ?? answer?.answer ?? null;
   const orderReply = sendingDraft ? null : conversation.orderReply;
   const draftReply = cardText || orderReply ? editedDraft : null;
+  const draftWords = orderCard?.lines.flatMap((line) => line.customerWords ?? []) ?? [];
   const openCard = findOpenCard();
   const previousCard = useRef(openCard);
   const failedCount = unsaved.filter(({ deliveryStatus }) => deliveryStatus === "FAILED").length;
@@ -126,14 +130,11 @@ export function Conversation({ conversation }: { conversation: ConversationData 
   }, [openCard]);
 
   function sendDrafted({ body, offers }: OrderReply) {
-    outbox.send(
-      [body, ...offers.map((offer) => offer.text)].join("\n\n"),
-      {
-        draft: cardText
-          ? { kind: "card" }
-          : { kind: "orderReply", body, offerSkus: offers.map((offer) => offer.sku) },
-      },
-    );
+    outbox.send([body, ...offers.map((offer) => offer.text)].join("\n\n"), {
+      draft: cardText
+        ? { kind: question ? "question" : "answer" }
+        : { kind: "orderReply", body, offerSkus: offers.map((offer) => offer.sku) },
+    });
     setEditedDraft(null);
   }
 
@@ -147,7 +148,7 @@ export function Conversation({ conversation }: { conversation: ConversationData 
         role="region"
         aria-label="Isi chat"
         tabIndex={0}
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-background focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-background pb-15.5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
       >
         {messageCount ? (
           <div className="mx-auto flex min-h-full max-w-220 flex-col justify-end gap-2 px-4 py-4 lg:px-6">
@@ -167,6 +168,7 @@ export function Conversation({ conversation }: { conversation: ConversationData 
                         key={item.id}
                         message={item.message}
                         otherName={customerName}
+                        highlights={draftWords}
                         onRetry={() => outbox.retry(item.id)}
                       />
                     ),
@@ -252,6 +254,7 @@ export function Conversation({ conversation }: { conversation: ConversationData 
         />
       ) : (
         <ReplyBox
+          label="Tulis balasan sendiri"
           text={text}
           onTextChange={setText}
           onSend={() => {

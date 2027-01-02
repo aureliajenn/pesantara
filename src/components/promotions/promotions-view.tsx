@@ -4,6 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { useState, useTransition } from "react";
 import { addPromotion, startSearch } from "@/app/(sales)/promosi/actions";
 import { PlusIcon, SearchIcon } from "@/components/icons";
+import { PageContent } from "@/components/layout/page-content";
 import { PageHeader } from "@/components/layout/page-header";
 import { ProductDetails } from "@/components/promotions/product-details";
 import { ProductTable } from "@/components/promotions/product-table";
@@ -88,21 +89,36 @@ export function PromotionsView({
       <PageHeader
         title="Promosi"
         action={
-          <div className="flex flex-wrap gap-2">
-            <Button leadingIcon={<SearchIcon />} loading={searching} onClick={findProposals}>
+          <div className="flex flex-wrap items-center gap-2 max-md:w-full">
+            <FilterTabs
+              label="Tampilan promosi"
+              options={[
+                { value: "promotions", label: "Per pelanggan" },
+                { value: "products", label: "Per produk" },
+              ]}
+              value={view}
+              onValueChange={setView}
+              className="max-md:w-full max-md:*:flex-1"
+            />
+            <Button
+              leadingIcon={<SearchIcon />}
+              loading={searching}
+              onClick={findProposals}
+              className="max-md:flex-1"
+            >
               Cari usulan
             </Button>
             <Button
-              variant="primary"
               leadingIcon={<PlusIcon />}
               onClick={() => changeParams({ buat: "baru" })}
+              className="max-md:flex-1"
             >
               Buat promosi
             </Button>
           </div>
         }
       />
-      <div className="grid grid-cols-1 gap-4 px-4 pb-6 lg:px-6">
+      <PageContent>
         {search.running ? (
           <Alert>AI sedang mencocokkan stok lama dengan riwayat pembelian toko.</Alert>
         ) : searchState === "failed" ? (
@@ -116,29 +132,19 @@ export function PromotionsView({
             </Alert>
           )
         )}
-        <div className="flex flex-wrap gap-3">
+        {view === "promotions" && (
           <FilterTabs
-            label="Tampilan promosi"
-            options={[
-              { value: "promotions", label: "Per toko" },
-              { value: "products", label: "Per produk" },
-            ]}
-            value={view}
-            onValueChange={setView}
+            variant="chips"
+            label="Saring status"
+            options={[{ value: "all", label: "Semua" }, ...GROUPS].map(({ value, label }) => ({
+              value,
+              label,
+              count: inGroup(value).length,
+            }))}
+            value={group}
+            onValueChange={setGroup}
           />
-          {view === "promotions" && (
-            <FilterTabs
-              label="Saring status"
-              options={[{ value: "all", label: "Semua" }, ...GROUPS].map(({ value, label }) => ({
-                value,
-                label,
-                count: inGroup(value).length,
-              }))}
-              value={group}
-              onValueChange={setGroup}
-            />
-          )}
-        </div>
+        )}
         {view === "products" ? (
           <ProductTable
             products={products}
@@ -156,7 +162,7 @@ export function PromotionsView({
             }
           />
         )}
-      </div>
+      </PageContent>
       {creating ? (
         <PromotionForm
           title="Buat promosi"
@@ -165,13 +171,13 @@ export function PromotionsView({
           products={products}
           initialItems={openProduct ? [{ sku: openProduct.sku, discountPercent: 10 }] : []}
           validUntil={validUntil}
-          onSubmit={async (customerId, items) => {
-            const id = await addPromotion({ customerId, items });
-            if (!id) return false;
+          onSubmit={async (promotion) => {
+            const result = await addPromotion(promotion);
+            if ("problem" in result) return result.problem;
             setView("promotions");
             setGroup("all");
-            open(id);
-            return true;
+            open(result.id);
+            return null;
           }}
           onBack={() => changeParams({ buat: null })}
           onClose={() => changeParams({ buat: null, barang: null })}

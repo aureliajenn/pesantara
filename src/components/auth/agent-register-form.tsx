@@ -18,6 +18,7 @@ export function AgentRegisterForm() {
       onSubmit={() => registerAsAgent({ name, phone, password })}
     >
       <TextField
+        size="lg"
         label="Nama toko"
         autoComplete="organization"
         placeholder="Toko Sakura"
@@ -26,6 +27,7 @@ export function AgentRegisterForm() {
         onChange={(event) => setName(event.target.value)}
       />
       <TextField
+        size="lg"
         label="Nomor HP"
         type="tel"
         inputMode="tel"
@@ -35,6 +37,7 @@ export function AgentRegisterForm() {
         onChange={(event) => setPhone(event.target.value)}
       />
       <PasswordField
+        size="lg"
         label="Kata sandi"
         autoComplete="new-password"
         placeholder="Minimal 8 karakter"

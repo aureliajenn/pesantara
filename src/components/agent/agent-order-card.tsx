@@ -1,5 +1,5 @@
 import { AmountRow } from "@/components/chat/amount-row";
-import { SHIPPING_STATUS } from "@/components/orders/shipping-status";
+import { OrderStatusBadge } from "@/components/orders/order-status-badge";
 import { formatRupiah } from "@/lib/format";
 import type { AgentOrder } from "@/lib/types";
 
@@ -7,20 +7,16 @@ type AgentOrderCardProps = { order: AgentOrder; shopName: string; discountPercen
 
 export function AgentOrderCard({ order, shopName, discountPercent }: AgentOrderCardProps) {
   const title = `Pesanan ${order.orderNumber}`;
-  const status = SHIPPING_STATUS[order.shippingStatus];
   const [firstLine, ...otherLines] = order.lines;
 
   return (
     <article
       aria-label={title}
-      className="grid w-[min(88%,22.5rem)] gap-2 justify-self-start rounded-panel bg-surface px-4 py-3 shadow-sm"
+      className="grid w-[min(88%,22.5rem)] gap-2 justify-self-start rounded-panel bg-surface px-4 py-3"
     >
       <div className="flex items-center justify-between gap-3 border-b border-border pb-2">
         <h3 className="font-semibold">{title}</h3>
-        <span className={`flex items-center gap-1.5 text-small font-medium ${status.color}`}>
-          <status.Icon className="size-3.5" />
-          {status.text}
-        </span>
+        <OrderStatusBadge status={order.shippingStatus} />
       </div>
       <div className="flex items-baseline justify-between gap-3">
         <p>

@@ -1,9 +1,10 @@
-import Link from "next/link";
 import type { ComponentType } from "react";
 import { ProcessToggle } from "@/components/chat/process-toggle";
 import { REQUEST_LABEL } from "@/components/chat/request-labels";
 import { SHIPPING_STATUS } from "@/components/orders/shipping-status";
 import { AnsweredIcon, CheckIcon, CloseIcon } from "@/components/icons";
+import { ButtonLink } from "@/components/ui/button-link";
+import { StatusText } from "@/components/ui/status-text";
 import { formatClock, formatRupiah } from "@/lib/format";
 import { describeLines } from "@/lib/order-lines";
 import type { OrderOutcome as OrderOutcomeData } from "@/lib/types";
@@ -19,7 +20,11 @@ const NO_REPLY: Status = {
   color: "text-foreground-soft",
 };
 
-function describeOutcome(outcome: OrderOutcomeData): { title: string; verb: string; status: Status } {
+function describeOutcome(outcome: OrderOutcomeData): {
+  title: string;
+  verb: string;
+  status: Status;
+} {
   switch (outcome.status) {
     case "APPROVED":
       return {
@@ -39,7 +44,9 @@ function describeOutcome(outcome: OrderOutcomeData): { title: string; verb: stri
       return {
         title: outcome.orderNumber
           ? `Permintaan untuk ${outcome.orderNumber} ditolak`
-          : outcome.label === "ORDER" ? "Pesanan ditolak" : "Chat ditolak",
+          : outcome.label === "ORDER"
+            ? "Pesanan ditolak"
+            : "Chat ditolak",
         verb: "Ditolak",
         status: REJECTED,
       };
@@ -54,13 +61,7 @@ function describeOutcome(outcome: OrderOutcomeData): { title: string; verb: stri
   }
 }
 
-export function OrderOutcome({
-  outcome,
-  latest,
-}: {
-  outcome: OrderOutcomeData;
-  latest: boolean;
-}) {
+export function OrderOutcome({ outcome, latest }: { outcome: OrderOutcomeData; latest: boolean }) {
   const approved = outcome.status === "APPROVED" || outcome.status === "CHANGED";
   const linked = approved || outcome.status === "CANCELLED";
   const { title, verb, status } = describeOutcome(outcome);
@@ -69,52 +70,46 @@ export function OrderOutcome({
   return (
     <article
       aria-label={title}
-      className={`w-[min(88%,22.5rem)] justify-self-end rounded-panel p-1 ${approved ? "bg-primary/10" : "bg-border"}`}
+      className={`w-[min(88%,22.5rem)] justify-self-end rounded-panel p-1 ${approved ? "bg-bubble" : "bg-border"}`}
     >
       <div className="flex items-start gap-3 rounded-2xl bg-surface p-3">
         <span
-          className={`grid size-9 shrink-0 place-items-center rounded-lg text-on-primary ${approved ? "bg-primary" : "bg-muted"}`}
+          className={`grid size-8 shrink-0 self-center place-items-center rounded-lg text-on-primary ${approved ? "bg-primary" : "bg-muted"}`}
         >
           <LabelIcon className="size-5" />
         </span>
         <div className="grid min-w-0 gap-0.5">
-          {linked ? (
-            <Link
-              href={`/pesanan?nomor=${outcome.orderNumber}`}
-              className="inline-flex min-h-11 w-fit items-center rounded font-semibold text-link hover:underline focus-visible:outline-2 focus-visible:outline-primary lg:min-h-0"
-            >
-              {title}
-            </Link>
-          ) : (
-            <p className="font-semibold">{title}</p>
-          )}
+          <p className="font-semibold">{title}</p>
           {outcome.lines.length > 0 ? (
-            <>
-              <p className="text-small text-foreground-soft">
-                {describeLines(outcome.lines)}
-              </p>
-              <p className="text-small font-semibold">{formatRupiah(outcome.total)}</p>
-            </>
+            <p className="text-small text-muted">
+              {describeLines(outcome.lines)}, {formatRupiah(outcome.total)}
+            </p>
           ) : (
             outcome.label === "ORDER" &&
             !(outcome.status === "REJECTED" && outcome.orderNumber) && (
               <p className="text-small text-foreground-soft">Belum ada rincian barang</p>
             )
           )}
-          <p className={`flex items-center gap-1.5 text-small font-medium ${status.color}`}>
-            <status.Icon className="size-3.5" />
-            {status.text}
-          </p>
+          <StatusText {...status} />
         </div>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-x-2 pl-3">
         <p className="py-1.5 text-small wrap-anywhere text-foreground-soft">
-        {verb} oleh {outcome.closedBy},{" "}
-        <time dateTime={outcome.closedAt}>{formatClock(outcome.closedAt)}</time>.
-        {outcome.status === "REJECTED" && ` Alasan: ${outcome.reason}`}
+          {verb} oleh {outcome.closedBy},{" "}
+          <time dateTime={outcome.closedAt}>{formatClock(outcome.closedAt)}</time>.
+          {outcome.status === "REJECTED" && ` Alasan: ${outcome.reason}`}
         </p>
         {latest && <ProcessToggle />}
       </div>
+      {linked && (
+        <ButtonLink
+          href={`/pesanan?nomor=${outcome.orderNumber}`}
+          aria-label={`Lihat rincian ${title}`}
+          className="w-full rounded-2xl! text-link!"
+        >
+          Lihat rincian
+        </ButtonLink>
+      )}
     </article>
   );
 }

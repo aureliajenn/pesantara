@@ -3,8 +3,9 @@ import { describeCustomer } from "@/lib/customer-traits";
 import {
   createShopAccount,
   getShopPhone,
+  findPhoneOwner,
   isShopNameTaken,
-  resetShopPassword,
+  resetShopAccount,
 } from "@/lib/mock-data/accounts";
 import { addChat, listShops } from "@/lib/mock-data/chats";
 import { listShopOrders } from "@/lib/mock-data/orders";
@@ -17,6 +18,8 @@ import {
   validUntil,
 } from "@/lib/mock-data/promotions";
 import type { Customer, CustomerSummary } from "@/lib/types";
+
+const store = globalThis as typeof globalThis & { mockContactPhones?: Record<string, string> };
 
 function findShop(customerId: string) {
   return listShops().find((shop) => shop.id === customerId);
@@ -33,7 +36,11 @@ export async function getCustomers(): Promise<CustomerSummary[]> {
         lastOrderedAt: orders[0]?.orderedAt ?? null,
       };
     })
-    .sort((a, b) => a.name.localeCompare(b.name));
+    .sort(
+      (a, b) =>
+        (b.lastOrderedAt ?? "").localeCompare(a.lastOrderedAt ?? "") ||
+        a.name.localeCompare(b.name),
+    );
 }
 
 export async function getCustomer(customerId: string): Promise<Customer | null> {
@@ -45,6 +52,7 @@ export async function getCustomer(customerId: string): Promise<Customer | null> 
     name: shop.name,
     discountPercent: shop.discount,
     phone: getShopPhone(customerId),
+    contactPhone: store.mockContactPhones?.[customerId] ?? null,
     acceptsPromotions: acceptsPromotions(customerId),
     consent: getPromotionConsent(customerId),
     orders,
@@ -84,6 +92,21 @@ export function addShop(name: string) {
   return isNameTaken(name) ? null : addChat({ id: `shop-${randomUUID()}`, name });
 }
 
+export type ShopProblem = "SHOP_TAKEN" | "PHONE_TAKEN";
+
+export function findShopProblem(name: string, phone: string): ShopProblem | null {
+  if (isNameTaken(name)) return "SHOP_TAKEN";
+  const phones = Object.values(store.mockContactPhones ?? {});
+  return findPhoneOwner(phone) || phones.includes(phone) ? "PHONE_TAKEN" : null;
+}
+
+// The number is kept for the account that sales makes later. Null when the name is taken.
+export function addShopWithPhone(name: string, phone: string) {
+  const shop = addShop(name);
+  if (shop) (store.mockContactPhones ??= {})[shop.id] = phone;
+  return shop;
+}
+
 export async function addCustomer(
   name: string,
   phone: string,
@@ -106,6 +129,10 @@ export async function createAccount(
   return shop ? createShopAccount({ id: shop.id, name: shop.name }, phone, password) : false;
 }
 
-export async function resetPassword(customerId: string, password: string): Promise<boolean> {
-  return resetShopPassword(customerId, password);
+export async function resetAccount(
+  customerId: string,
+  phone: string,
+  password: string,
+): Promise<boolean> {
+  return resetShopAccount(customerId, phone, password);
 }

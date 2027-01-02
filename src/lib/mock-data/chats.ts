@@ -97,6 +97,7 @@ import type {
   RequestStatus,
   ShippingStatus,
   ShopOrderSummary,
+  ReplyStatus,
   StaleDraft,
 } from "@/lib/types";
 
@@ -175,7 +176,7 @@ const CHATS: MockChat[] = [
     label: "ORDER",
     status: "WAITING_APPROVAL",
     unread: 1,
-    channel: "WHATSAPP",
+    channel: "WEB",
     messages: [["customer", 9, "Pagi, minta sprei melati biru king 10 sama mawar biru queen 20"]],
   },
   {
@@ -562,6 +563,12 @@ function logTool(chat: StoredChat, ...call: ToolCall) {
   chat.steps.push(toolStep(call, Date.now()));
 }
 
+// Steps after approval belong to the order and also show in the chat of that shop.
+function logOrder(order: Order, ...steps: ProcessStep[]) {
+  order.steps.push(...steps);
+  findChat(order.customerId)?.steps.push(...steps);
+}
+
 function closeWith(chat: StoredChat, status: "ANSWERED" | "NO_REPLY") {
   chat.status = status;
   chat.staleDrafts = [];
@@ -585,6 +592,7 @@ export async function getChats(): Promise<ChatSummary[]> {
       label: chat.label,
       status: chat.status,
       unreadCount: chat.unread,
+      orderCount: listShopOrders(chat.id).length,
       lastMessage: chat.messages[chat.messages.length - 1],
     }))
     .sort((a, b) => b.lastMessage.createdAt.localeCompare(a.lastMessage.createdAt));
@@ -695,6 +703,7 @@ export async function approveOrder(
   logSales(chat, "Disetujui sales", "Pesanan dibuat sesuai kartu yang disetujui.");
   logTool(chat, "lock_stock", 100, "Stok untuk pesanan ini sudah disisihkan.");
   logTool(chat, "create_sales_order", 100, `${order.orderNumber} dibuat.`);
+  order.steps = [...chat.steps];
   if (rememberTerm && card.termToRemember) {
     saveTerm(customerId, card.termToRemember, "LEARNED");
   }
@@ -728,7 +737,8 @@ export async function approveChange(
       : await changeOrder(orderNumber, request.lines, card.total, false);
   const order = findOrder(orderNumber);
   if (!saved || !order) return false;
-  logTool(chat, "change_sales_order", 100, `${orderNumber} disimpan.`);
+  logOrder(order, toolStep(["change_sales_order", 100, `${orderNumber} disimpan.`], Date.now()));
+  order.replyStatus = "PENDING";
   setChangeRequest(customerId, undefined);
   chat.status = "COMPLETED";
   chat.staleDrafts = [];
@@ -842,12 +852,18 @@ export async function sendOrderReply(
   for (const offer of offers) {
     addSentOffer(customerId, offer, messageId, reply.orderNumber ?? "pesanan");
   }
-  chat.orderReply = null;
+  closeOrderReply(chat, "SENT");
 }
 
 export async function skipOrderReply(customerId: string): Promise<void> {
   const chat = findChat(customerId);
-  if (chat) chat.orderReply = null;
+  if (chat) closeOrderReply(chat, "SKIPPED");
+}
+
+function closeOrderReply(chat: StoredChat, status: ReplyStatus) {
+  const order = chat.orderReply?.orderNumber && findOrder(chat.orderReply.orderNumber);
+  if (order) order.replyStatus = status;
+  chat.orderReply = null;
 }
 
 function addStaleDraft(chat: StoredChat, reason: string) {
@@ -1165,10 +1181,8 @@ export async function changeShipping(
   getStore();
   const order = findOrder(orderNumber);
   if (!order || !moveOrder(order, status)) return false;
-  const chat = findChat(order.customerId);
-  if (chat) {
-    logSales(chat, "Status pengiriman diubah", `${orderNumber}: ${SHIPPING_LABEL[status]}.`);
-  }
+  const detail = `${orderNumber}: ${SHIPPING_LABEL[status]}.`;
+  logOrder(order, salesStep("Status pengiriman diubah", detail, SALES_NAME));
   return true;
 }
 
@@ -1180,11 +1194,15 @@ export async function cancelOrder(
   getStore();
   const order = findOrder(orderNumber);
   if (!order || !cancel(order, reason)) return false;
+  logOrder(
+    order,
+    salesStep("Pesanan dibatalkan", `${orderNumber}. Alasan: ${reason}`, SALES_NAME),
+  );
   const chat = findChat(order.customerId);
   if (!chat) return true;
-  logSales(chat, "Pesanan dibatalkan", `${orderNumber}. Alasan: ${reason}`);
-  if (chat.orderReply?.orderNumber === orderNumber) chat.orderReply = null;
+  if (chat.orderReply?.orderNumber === orderNumber) closeOrderReply(chat, "SKIPPED");
   if (notifyCustomer) {
+    order.replyStatus = "SENT";
     await addSalesReply(chat.id, `cancel-${orderNumber}`, cancelledOrderMessage(orderNumber));
   }
   return true;
@@ -1209,17 +1227,24 @@ export async function changeOrder(
   getStore();
   const order = findOrder(orderNumber);
   if (!order || !change(order, lines, expectedTotal)) return false;
+  const detail = `${orderNumber}: ${describeLines(order.lines)}.`;
+  logOrder(
+    order,
+    salesStep("Pesanan diubah", detail, SALES_NAME),
+    toolStep(["lock_stock", 100, "Stok disesuaikan dengan jumlah baru."], Date.now()),
+  );
   const chat = findChat(order.customerId);
   if (!chat) return true;
-  logSales(chat, "Pesanan diubah", `${orderNumber}: ${describeLines(order.lines)}.`);
-  logTool(chat, "lock_stock", 100, "Stok disesuaikan dengan jumlah baru.");
   const message = changedOrderMessage(order);
   if (chat.orderReply?.orderNumber === orderNumber) {
     chat.orderReply = notifyCustomer
       ? null
       : { ...chat.orderReply, body: message, orderTotal: order.total };
   }
-  if (notifyCustomer) await addSalesReply(chat.id, crypto.randomUUID(), message);
+  if (notifyCustomer) {
+    order.replyStatus = "SENT";
+    await addSalesReply(chat.id, crypto.randomUUID(), message);
+  }
   return true;
 }
 

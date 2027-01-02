@@ -13,22 +13,20 @@ const STATUSES: RequestStatus[] = [
 export function StatusCounts({ chats }: { chats: ChatSummary[] }) {
   return (
     <nav aria-label="Chat menurut status">
-      <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+      <ul className="-mx-4 flex gap-3 overflow-x-auto px-4 py-1 [scrollbar-width:none] md:mx-0 md:grid md:grid-cols-5 md:overflow-visible md:p-0">
         {STATUSES.map((status) => {
           const { text, Icon, color } = REQUEST_STATUS[status];
           return (
-            <li key={status} className="grid">
+            <li key={status} className="grid max-md:w-29 max-md:shrink-0">
               <Link
                 href={`/chat?status=${status}`}
-                className="flex min-h-18 items-center justify-between gap-3 rounded-panel bg-surface px-4 py-3 shadow-panel transition-colors hover:bg-primary-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                className="grid grid-cols-[minmax(0,1fr)_auto] content-start items-center gap-x-2 gap-y-0.5 rounded-panel bg-surface px-4 py-3 shadow-panel transition-colors hover:bg-[#fafafc] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               >
-                <span className={`flex items-center gap-2 font-medium ${color}`}>
-                  <Icon className="size-4 shrink-0" />
-                  {text}
-                </span>
-                <span className="text-heading font-bold">
+                <span className="order-2 col-span-2 text-small">{text}</span>
+                <span className="text-title font-semibold tracking-[-0.02em]">
                   {chats.filter((chat) => chat.status === status).length}
                 </span>
+                <Icon className={`order-1 size-5 ${color}`} />
               </Link>
             </li>
           );

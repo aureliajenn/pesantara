@@ -2,8 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import type { ShopProblem } from "@/lib/mock-data/customers";
 import { removeTerm } from "@/lib/mock-data/learned-terms";
 import { storeTerm } from "@/lib/mock-data/settings";
+import { phoneSchema, shopNameSchema } from "@/lib/schemas";
 import { requireSalesUser } from "@/lib/session";
 
 const text = (max: number, min = 1) =>
@@ -17,16 +19,18 @@ const termSchema = z.object({
   id: id.optional(),
   term: text(60, 2),
   productName: text(60),
-  shop: z.union([z.object({ id }), z.object({ name: text(80) })]),
+  shop: z.union([z.object({ id }), z.object({ name: shopNameSchema, phone: phoneSchema })]),
 });
 
-// False when the name of the new shop is already taken.
-export async function saveLearnedTerm(input: z.input<typeof termSchema>): Promise<boolean> {
+// Returns what is already in use by another shop, or null when it is saved.
+export async function saveLearnedTerm(
+  input: z.input<typeof termSchema>,
+): Promise<ShopProblem | null> {
   await requireSalesUser();
   const { id, term, productName, shop } = termSchema.parse(input);
-  const saved = await storeTerm(shop, term, productName, id);
-  if (saved) revalidatePath("/", "layout");
-  return saved;
+  const problem = await storeTerm(shop, term, productName, id);
+  if (!problem) revalidatePath("/", "layout");
+  return problem;
 }
 
 export async function deleteLearnedTerm(termId: string): Promise<void> {

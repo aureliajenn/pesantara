@@ -5,7 +5,7 @@ export default function StockLoading() {
   return (
     <>
       <PageHeader title="Stok" />
-      <LoadingState label="Memuat stok…" className="px-4 lg:px-6" />
+      <LoadingState label="Memuat stok…" className="px-4 pt-4 lg:px-6" />
     </>
   );
 }

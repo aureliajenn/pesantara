@@ -10,7 +10,7 @@ export default function AgentPage() {
       title="Mau pesan ke siapa?"
       description="Cari nama penjual, kota, atau jenis barang."
       action={<FindSellerButton />}
-      className="flex-1 content-center bg-background"
+      className="flex-1 content-center"
     />
   );
 }

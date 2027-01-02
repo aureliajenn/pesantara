@@ -1,70 +1,41 @@
-import Image from "next/image";
 import Link from "next/link";
-import { Logo } from "@/components/brand/logo";
+import { Logo, LogoTile } from "@/components/brand/logo";
 import { SECTIONS } from "@/components/landing/landing-header";
 import { LandingLink } from "@/components/landing/landing-link";
 
-const ACCOUNTS = [
-  { href: "/masuk", label: "Masuk sales" },
-  { href: "/agen/masuk", label: "Masuk agen" },
-  { href: "/agen/daftar", label: "Buat akun agen" },
+const LINK_GROUPS = [
+  { title: "Halaman", links: SECTIONS },
+  {
+    title: "Masuk",
+    links: [
+      { href: "/masuk", label: "Masuk sales" },
+      { href: "/agen/masuk", label: "Masuk agen" },
+    ],
+  },
 ];
 
 export function LandingFooter() {
   return (
-    <footer className="bg-primary-soft pb-5 lg:pb-6">
-      <div className="mx-auto grid w-full max-w-300 gap-4 px-5 lg:px-8">
-        <div className="grid items-center gap-x-8 overflow-clip rounded-3xl bg-linear-170 from-[#0f3f9c] to-primary px-6 pt-8 text-white md:grid-cols-[minmax(0,1fr)_16rem] lg:px-12">
-          <div className="pb-8">
-            <h2 className="text-[1.625rem] leading-tight font-bold tracking-tight text-balance lg:text-[2rem]">
-              Chat makin ramai? Rapikan bersama Pesantara.
-            </h2>
-            <p className="mt-3 text-[1.0625rem] text-pretty">
-              Masuk sebagai agen untuk memesan, atau sebagai sales untuk mengecek drafnya.
-            </p>
-            <div className="mt-6 flex flex-wrap gap-3">
-              <LandingLink
-                href="/agen/daftar"
-                variant="secondary"
-                className="focus-visible:outline-white"
-              >
-                Buat akun agen
-              </LandingLink>
-              <Link
-                href="/masuk"
-                className="inline-flex min-h-11 items-center rounded-full px-6 text-[0.9375rem] font-semibold ring-1 ring-white/70 ring-inset hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-              >
-                Masuk sales
-              </Link>
-            </div>
-          </div>
-          <Image
-            src="/images/mascot/waving.webp"
-            alt=""
-            width={840}
-            height={840}
-            sizes="256px"
-            className="-mb-4 h-auto w-44 justify-self-center md:w-64"
-          />
+    <footer className="bg-[#eaf3ff] pb-6">
+      <div className="mx-auto grid w-full max-w-300 gap-4 px-5 md:px-8 lg:grid-cols-[20rem_minmax(0,1fr)]">
+        <div className="flex flex-col items-start justify-between gap-8 rounded-3xl bg-linear-170 from-[#0f3f9c] to-primary p-6 text-[1.0625rem] leading-[1.4] text-white lg:gap-12">
+          <Logo tone="light" className="h-7" />
+          <p>
+            <span className="block font-semibold">Pesanan dari chat,</span>
+            langsung rapi.
+          </p>
         </div>
-        <div className="flex flex-wrap items-start justify-between gap-x-16 gap-y-6 rounded-3xl bg-surface p-6 lg:px-12 lg:py-8">
-          <div>
-            <Logo className="h-7" />
-            <p className="mt-3 text-small text-muted">© 2026 Pesantara</p>
-          </div>
-          <nav aria-label="Tautan bawah" className="flex gap-12 lg:gap-16">
-            {[
-              { title: "Halaman", links: SECTIONS },
-              { title: "Akun", links: ACCOUNTS },
-            ].map(({ title, links }) => (
+        <div className="relative grid gap-x-8 gap-y-4 rounded-3xl bg-surface p-5 md:grid-cols-[minmax(0,1fr)_16.5rem] md:p-6">
+          <nav aria-label="Tautan bawah" className="flex gap-12 md:gap-16">
+            {LINK_GROUPS.map(({ title, links }) => (
               <div key={title}>
-                <p className="mb-1 text-small text-muted">{title}</p>
+                <p className="mb-2 text-[0.8125rem] leading-[1.4] text-muted">{title}</p>
                 <ul>
                   {links.map(({ href, label }) => (
                     <li key={href}>
                       <Link
                         href={href}
-                        className="inline-flex min-h-11 items-center rounded text-[0.9375rem] font-medium hover:underline focus-visible:outline-2 focus-visible:outline-primary lg:min-h-8"
+                        className="inline-flex min-h-11 items-center rounded-sm text-[0.9375rem] font-medium hover:underline focus-visible:outline-2 focus-visible:outline-primary md:min-h-7"
                       >
                         {label}
                       </Link>
@@ -74,6 +45,15 @@ export function LandingFooter() {
               </div>
             ))}
           </nav>
+          <LogoTile className="absolute -top-6 right-5 size-20 -rotate-10 md:-top-8 md:right-8 md:size-28" />
+          <div className="grid justify-items-start gap-3 self-end text-[1.0625rem] leading-[1.4] md:row-span-2">
+            <p>
+              <span className="block text-muted">Chat makin ramai?</span>
+              <span className="font-semibold">Rapikan bersama Pesantara.</span>
+            </p>
+            <LandingLink href="#hubungi">Hubungi kami</LandingLink>
+          </div>
+          <p className="self-end text-xs leading-[1.4] text-muted">© 2026 Pesantara</p>
         </div>
       </div>
     </footer>

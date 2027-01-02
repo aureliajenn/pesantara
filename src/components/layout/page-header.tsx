@@ -9,11 +9,11 @@ type PageHeaderProps = {
 
 export function PageHeader({ title, detail, leading, action }: PageHeaderProps) {
   return (
-    <header className="flex min-h-16 flex-wrap items-center gap-3 px-4 py-3 lg:px-6">
+    <header className="sticky top-0 z-10 flex min-h-15 flex-wrap items-center gap-x-3 gap-y-2 bg-[#f9fbfe]/94 px-4 py-2 shadow-bar backdrop-blur-xl lg:min-h-14 lg:px-6">
       {leading}
-      <div className="min-w-0 grow basis-40">
-        <h1 className="truncate text-title font-bold">{title}</h1>
-        {detail && <p className="text-small text-muted">{detail}</p>}
+      <div className="flex min-w-0 grow items-baseline gap-x-2 max-md:flex-col">
+        <h1 className="truncate text-heading font-bold tracking-[-0.01em]">{title}</h1>
+        {detail && <p className="shrink-0 text-small text-muted">{detail}</p>}
       </div>
       {action}
     </header>

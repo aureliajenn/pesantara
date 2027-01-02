@@ -1,6 +1,8 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
+import { AccountIcon, PromotionIcon, TermIcon } from "@/components/icons";
+import { PageContent } from "@/components/layout/page-content";
 import { PageHeader } from "@/components/layout/page-header";
 import { AccountSettings } from "@/components/settings/account-settings";
 import { ConsentSettings } from "@/components/settings/consent-settings";
@@ -11,9 +13,9 @@ import type { SalesUser } from "@/lib/mock-data/accounts";
 import type { LearnedTerm, ShopConsent } from "@/lib/types";
 
 const TABS = [
-  { value: "istilah", label: "Istilah toko" },
-  { value: "promosi", label: "Promosi" },
-  { value: "akun", label: "Akun" },
+  { value: "istilah", label: "Istilah toko", Icon: TermIcon },
+  { value: "promosi", label: "Promosi", Icon: PromotionIcon },
+  { value: "akun", label: "Akun", Icon: AccountIcon },
 ] as const;
 
 type SettingsViewProps = {
@@ -30,9 +32,11 @@ export function SettingsView({ user, terms, choices, consents }: SettingsViewPro
   return (
     <>
       <PageHeader title="Pengaturan" />
-      <div className="grid grid-cols-1 gap-4 px-4 pb-6 lg:px-6">
+      <PageContent>
         <FilterTabs
+          variant="menu"
           label="Bagian pengaturan"
+          className="max-md:w-full max-md:*:flex-1 max-md:*:justify-center"
           options={TABS}
           value={tab}
           onValueChange={(bagian) => changeParams({ bagian, cari: null })}
@@ -40,7 +44,7 @@ export function SettingsView({ user, terms, choices, consents }: SettingsViewPro
         {tab === "istilah" && <TermSettings terms={terms} choices={choices} />}
         {tab === "promosi" && <ConsentSettings consents={consents} />}
         {tab === "akun" && <AccountSettings user={user} />}
-      </div>
+      </PageContent>
     </>
   );
 }

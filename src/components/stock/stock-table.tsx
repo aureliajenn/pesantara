@@ -15,24 +15,26 @@ export function StockTable({ items, onChange }: StockTableProps) {
       rowKey={(item) => item.sku}
       columns={[
         {
-          key: "item",
-          header: "Barang",
-          width: "26%",
-          cell: (item) => (
-            <>
-              <span className="block font-semibold">{item.name}</span>
-              <span className="text-small text-muted">{item.sku}</span>
-            </>
-          ),
+          key: "sku",
+          header: "SKU",
+          width: "14%",
+          cell: (item) => <span className="whitespace-nowrap">{item.sku}</span>,
         },
+        {
+          key: "item",
+          header: "Nama barang",
+          width: "16%",
+          cell: (item) => <span className="font-semibold">{item.productName}</span>,
+        },
+        { key: "variant", header: "Varian", cell: (item) => item.variant },
         {
           key: "price",
           header: "Harga satuan",
           align: "end",
           cell: (item) => formatRupiah(item.price),
         },
-        { key: "onHand", header: "Di gudang", align: "end", cell: (item) => item.onHand },
-        { key: "locked", header: "Terkunci", align: "end", cell: (item) => item.locked },
+        { key: "onHand", header: "Stok di gudang", align: "end", cell: (item) => item.onHand },
+        { key: "locked", header: "Stok terkunci", align: "end", cell: (item) => item.locked },
         {
           key: "free",
           header: "Stok bebas",
@@ -40,7 +42,7 @@ export function StockTable({ items, onChange }: StockTableProps) {
           cell: ({ freeStock, oldFreeStock }) => (
             <>
               <span className="block font-semibold">{freeStock}</span>
-              {oldFreeStock > 0 && (
+              {oldFreeStock > 0 && oldFreeStock < freeStock && (
                 <span className="text-small text-muted">{oldFreeStock} stok lama</span>
               )}
             </>
@@ -55,21 +57,27 @@ export function StockTable({ items, onChange }: StockTableProps) {
         {
           key: "status",
           header: "Status",
-          cell: (item) => <StockStatusText status={item.status} />,
+          cell: (item) => (
+            <span className="whitespace-nowrap">
+              <StockStatusText status={item.status} />
+            </span>
+          ),
         },
         {
           key: "action",
-          header: "Tindakan",
+          header: "Aksi",
           align: "end",
           actions: true,
+          corner: true,
+          hiddenHeader: true,
           cell: (item) => (
             <Button
-              className="w-full xl:w-auto"
-              leadingIcon={<EditIcon />}
+              iconOnly
+              className="text-primary!"
               aria-label={`Ubah produk ${item.name}`}
               onClick={() => onChange(item)}
             >
-              Ubah
+              <EditIcon />
             </Button>
           ),
         },

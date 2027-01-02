@@ -18,6 +18,7 @@ import {
   setChatLabel,
   skipOrderReply,
 } from "@/lib/mock-data/chats";
+import { listShopOrders } from "@/lib/mock-data/orders";
 import { requireSalesUser } from "@/lib/session";
 
 const id = z.string().min(1).max(64);
@@ -51,6 +52,11 @@ const editSchema = z.object({
     offers: z.array(z.object({ sku: id, percent: z.number().int().min(0).max(100) })).max(2),
     note: z.string().trim().max(200),
   }),
+});
+
+const approveEditSchema = editSchema.extend({
+  revision: z.string().min(1).max(4000),
+  rememberTerm: z.boolean(),
 });
 
 const rejectSchema = z.object({
@@ -88,12 +94,17 @@ export async function sendReply(input: z.input<typeof replySchema>) {
   revalidatePath("/", "layout");
 }
 
+// The number of the new order, or null when the draft changed.
+function newOrderNumber(customerId: string, approved: boolean) {
+  return approved ? (listShopOrders(customerId)[0]?.orderNumber ?? null) : null;
+}
+
 export async function approve(input: z.input<typeof approveSchema>) {
   await requireSalesUser();
   const { customerId, revision, rememberTerm } = approveSchema.parse(input);
   const approved = await approveOrder(customerId, revision, rememberTerm);
   revalidatePath("/", "layout");
-  return approved;
+  return newOrderNumber(customerId, approved);
 }
 
 export async function approveOrderChange(input: z.input<typeof approveChangeSchema>) {
@@ -136,6 +147,17 @@ export async function saveEdit(input: z.input<typeof editSchema>) {
   const saved = await saveOrderEdit(customerId, edit);
   revalidatePath("/", "layout");
   return saved;
+}
+
+// The revision comes from the preview, so sales approves exactly what the form showed.
+export async function approveEdit(input: z.input<typeof approveEditSchema>) {
+  await requireSalesUser();
+  const { customerId, edit, revision, rememberTerm } = approveEditSchema.parse(input);
+  const approved =
+    (await saveOrderEdit(customerId, edit)) &&
+    (await approveOrder(customerId, revision, rememberTerm));
+  revalidatePath("/", "layout");
+  return newOrderNumber(customerId, approved);
 }
 
 export async function redoDraft(input: z.input<typeof redoSchema>) {

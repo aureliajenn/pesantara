@@ -5,9 +5,9 @@ import { useState } from "react";
 import { ChatListItem } from "@/components/chat/chat-list-item";
 import { REQUEST_LABEL, REQUEST_STATUS } from "@/components/chat/request-labels";
 import { Button } from "@/components/ui/button";
+import { FilterMenu } from "@/components/ui/filter-menu";
 import { FilterTabs } from "@/components/ui/filter-tabs";
 import { SearchField } from "@/components/ui/search-field";
-import { SelectField } from "@/components/ui/select-field";
 import { EmptyState } from "@/components/ui/states";
 import type { ChatSummary } from "@/lib/types";
 
@@ -61,8 +61,26 @@ export function ChatList({ chats }: { chats: ChatSummary[] }) {
 
   return (
     <>
-      <div className="grid shrink-0 gap-3 px-4 pb-3">
-        <SearchField label="Cari toko" value={search} onValueChange={setSearch} />
+      <div className="grid shrink-0 gap-2 px-4 py-2">
+        <FilterMenu
+          label="Filter chat"
+          groups={[
+            {
+              label: "Jenis chat",
+              options: LABEL_OPTIONS,
+              value: label,
+              onValueChange: setLabel,
+            },
+            {
+              label: "Status",
+              options: STATUS_OPTIONS,
+              value: status,
+              onValueChange: setStatus,
+            },
+          ]}
+        >
+          <SearchField label="Cari toko" value={search} onValueChange={setSearch} />
+        </FilterMenu>
         <FilterTabs
           label="Saring chat"
           options={[
@@ -73,20 +91,6 @@ export function ChatList({ chats }: { chats: ChatSummary[] }) {
           onValueChange={setView}
           className="w-full *:flex-1"
         />
-        <div className="grid grid-cols-2 gap-2">
-          <SelectField
-            label="Jenis"
-            options={LABEL_OPTIONS}
-            value={label}
-            onChange={(event) => setLabel(event.target.value)}
-          />
-          <SelectField
-            label="Status"
-            options={STATUS_OPTIONS}
-            value={status}
-            onChange={(event) => setStatus(event.target.value)}
-          />
-        </div>
       </div>
       <p role="status" className="sr-only">
         {visibleChats.length} chat ditampilkan

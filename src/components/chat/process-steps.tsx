@@ -48,7 +48,7 @@ export function ProcessSteps({ steps, status }: ProcessStepsProps) {
       )}
       {toolSteps.length > 0 && (
         <details className="border-t border-border pt-2">
-          <summary className="min-h-11 cursor-pointer content-center font-medium text-link focus-visible:outline-2 focus-visible:outline-primary lg:min-h-9">
+          <summary className="flex min-h-11 w-fit cursor-pointer items-center font-medium text-link focus-visible:outline-2 focus-visible:outline-primary lg:min-h-9">
             Detail teknis
           </summary>
           <dl className="grid gap-2 pt-1 text-small">

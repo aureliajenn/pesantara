@@ -2,19 +2,20 @@
 
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { ChevronLeftIcon, DownloadIcon } from "@/components/icons";
+import { ChevronLeftIcon, DownloadIcon, SortIcon } from "@/components/icons";
+import { PageContent } from "@/components/layout/page-content";
 import { PageHeader } from "@/components/layout/page-header";
+import { CsvExport } from "@/components/orders/csv-export";
 import { OrderDetails } from "@/components/orders/order-details";
 import { OrderTable } from "@/components/orders/order-table";
 import { ShopSummary } from "@/components/orders/shop-summary";
 import { ShopTable } from "@/components/orders/shop-table";
 import { Button } from "@/components/ui/button";
 import { FilterTabs } from "@/components/ui/filter-tabs";
+import { IconSelect } from "@/components/ui/icon-select";
 import { SearchField } from "@/components/ui/search-field";
-import { SelectField } from "@/components/ui/select-field";
 import { EmptyState } from "@/components/ui/states";
 import { changeParams } from "@/lib/change-params";
-import { ordersToCsv } from "@/lib/order-csv";
 import { SHIPPING_LABEL } from "@/lib/order-status";
 import type { Order, ShippingStatus, ShopOrderSummary } from "@/lib/types";
 
@@ -35,16 +36,8 @@ type Sort = keyof typeof SORTS;
 
 const SORT_OPTIONS = Object.entries(SORTS).map(([value, { label }]) => ({ value, label }));
 
-function downloadCsv(orders: Order[]) {
-  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(new Date());
-  // The byte order mark makes Excel read the file as UTF-8.
-  const file = new Blob(["\uFEFF", ordersToCsv(orders)], { type: "text/csv;charset=utf-8" });
-  const url = URL.createObjectURL(file);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `pesanan-${day}.csv`;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+function today() {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(new Date());
 }
 
 type OrdersViewProps = { orders: Order[]; shops: ShopOrderSummary[] };
@@ -54,6 +47,7 @@ export function OrdersView({ orders, shops }: OrdersViewProps) {
   const [search, setSearch] = useState("");
   const [view, setView] = useState<"orders" | "shops">("orders");
   const [status, setStatus] = useState<ShippingStatus | "ALL">("ALL");
+  const [exporting, setExporting] = useState(false);
   const [sort, setSort] = useState<Sort>("newest");
 
   const openOrder = orders.find((order) => order.orderNumber === params.get("nomor"));
@@ -101,7 +95,7 @@ export function OrdersView({ orders, shops }: OrdersViewProps) {
           <Button
             leadingIcon={<DownloadIcon />}
             disabled={!exported.length}
-            onClick={() => downloadCsv(exported)}
+            onClick={() => setExporting(true)}
           >
             Ekspor CSV
           </Button>
@@ -113,24 +107,26 @@ export function OrdersView({ orders, shops }: OrdersViewProps) {
           description="Pesanan muncul di sini setelah disetujui di Chat."
         />
       ) : (
-        <div className="grid grid-cols-1 gap-4 px-4 pb-6 lg:px-6">
+        <PageContent>
           {openShop && <ShopSummary shop={openShop} />}
-          <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_12rem] md:items-end">
-            <SearchField
-              label="Cari nomor pesanan atau toko"
-              value={search}
-              onValueChange={setSearch}
-            />
-            {!byShop && (
-              <SelectField
-                label="Urutkan"
-                options={SORT_OPTIONS}
-                value={sort}
-                onChange={(event) => setSort(event.target.value as Sort)}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex grow gap-2 md:max-w-106">
+              <SearchField
+                label="Cari nomor pesanan atau toko"
+                value={search}
+                onValueChange={setSearch}
+                className="grow"
               />
-            )}
-          </div>
-          <div className="flex flex-wrap gap-3">
+              {!byShop && (
+                <IconSelect
+                  label={`Urutkan, ${SORTS[sort].label}`}
+                  Icon={SortIcon}
+                  options={SORT_OPTIONS}
+                  value={sort}
+                  onChange={(event) => setSort(event.target.value as Sort)}
+                />
+              )}
+            </div>
             {!openShop && (
               <FilterTabs
                 label="Tampilan pesanan"
@@ -142,22 +138,23 @@ export function OrdersView({ orders, shops }: OrdersViewProps) {
                 onValueChange={setView}
               />
             )}
-            {!byShop && (
-              <FilterTabs
-                label="Saring status"
-                options={[
-                  { value: "ALL", label: "Semua status", count: matches.length },
-                  ...STATUSES.map((value) => ({
-                    value,
-                    label: SHIPPING_LABEL[value],
-                    count: matches.filter((order) => order.shippingStatus === value).length,
-                  })),
-                ]}
-                value={status}
-                onValueChange={setStatus}
-              />
-            )}
           </div>
+          {!byShop && (
+            <FilterTabs
+              variant="chips"
+              label="Saring status"
+              options={[
+                { value: "ALL", label: "Semua", count: matches.length },
+                ...STATUSES.map((value) => ({
+                  value,
+                  label: SHIPPING_LABEL[value],
+                  count: matches.filter((order) => order.shippingStatus === value).length,
+                })),
+              ]}
+              value={status}
+              onValueChange={setStatus}
+            />
+          )}
           <p role="status" className="sr-only">
             {byShop ? `${visibleShops.length} toko` : `${visibleOrders.length} pesanan`} ditampilkan
           </p>
@@ -182,7 +179,18 @@ export function OrdersView({ orders, shops }: OrdersViewProps) {
               onOpen={(orderNumber) => changeParams({ nomor: orderNumber })}
             />
           )}
-        </div>
+        </PageContent>
+      )}
+      {exporting && (
+        <CsvExport
+          orders={exported}
+          name={[openShop?.customerName.toLowerCase().replace(/[^a-z0-9]+/g, "-"), today()]
+            .filter(Boolean)
+            .join("-")}
+          backLabel="Batal"
+          onBack={() => setExporting(false)}
+          onClose={() => setExporting(false)}
+        />
       )}
       {openOrder && (
         <OrderDetails

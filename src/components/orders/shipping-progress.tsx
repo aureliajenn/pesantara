@@ -1,39 +1,31 @@
 import { CheckIcon, ClockIcon } from "@/components/icons";
-import { formatChatDay, formatClock } from "@/lib/format";
+import { formatDayAndShortMonth } from "@/lib/format";
 import { SHIPPING_LABEL } from "@/lib/order-status";
 import type { Order } from "@/lib/types";
 
 export function ShippingProgress({ order }: { order: Order }) {
   const steps = [
-    { label: SHIPPING_LABEL.PREPARING, at: order.orderedAt },
-    { label: SHIPPING_LABEL.SHIPPED, at: order.shippedAt },
-    { label: SHIPPING_LABEL.RECEIVED, at: order.receivedAt },
+    { label: SHIPPING_LABEL.PREPARING, done: true, at: null },
+    { label: SHIPPING_LABEL.SHIPPED, done: order.shippedAt !== null, at: order.shippedAt },
+    { label: SHIPPING_LABEL.RECEIVED, done: order.receivedAt !== null, at: order.receivedAt },
   ];
 
   return (
-    <ol className="grid grid-cols-3 gap-2">
-      {steps.map(({ label, at }) => (
+    <ol className="flex flex-wrap gap-x-3 gap-y-2 md:gap-x-5">
+      {steps.map(({ label, done, at }) => (
         <li
           key={label}
-          className={`border-t-2 pt-2 ${at ? "border-success" : "border-border-strong text-muted"}`}
+          className={`flex items-center gap-2 ${done ? "font-semibold" : "text-muted"}`}
         >
-          <p className="flex items-center gap-1.5 font-semibold">
-            {at ? (
-              <CheckIcon className="size-4 text-success" />
-            ) : (
-              <ClockIcon className="size-4" />
-            )}
+          {done ? <CheckIcon className="size-4 text-success" /> : <ClockIcon className="size-4" />}
+          <span>
             {label}
-          </p>
-          <p className="text-small text-muted">
-            {at ? (
-              <time dateTime={at}>
-                {formatChatDay(at)}, {formatClock(at)}
-              </time>
-            ) : (
-              "Belum"
+            {at && (
+              <>
+                , <time dateTime={at}>{formatDayAndShortMonth(at)}</time>
+              </>
             )}
-          </p>
+          </span>
         </li>
       ))}
     </ol>

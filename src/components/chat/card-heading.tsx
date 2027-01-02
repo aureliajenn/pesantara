@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { changeLabel } from "@/app/(sales)/chat/actions";
 import { REQUEST_LABEL } from "@/components/chat/request-labels";
 import { ChevronDownIcon } from "@/components/icons";
+import { useNotice } from "@/components/layout/notice";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import type { RequestLabel } from "@/lib/types";
@@ -17,6 +18,7 @@ type CardHeadingProps = {
 export function CardHeading({ title, customerId, label }: CardHeadingProps) {
   const [nextLabel, setNextLabel] = useState(label);
   const [failed, setFailed] = useState(false);
+  const { showNotice } = useNotice();
   const [pending, startTransition] = useTransition();
 
   function confirm() {
@@ -24,6 +26,7 @@ export function CardHeading({ title, customerId, label }: CardHeadingProps) {
     startTransition(async () => {
       try {
         await changeLabel({ customerId, label: nextLabel });
+        showNotice(`Jenis chat diubah menjadi ${REQUEST_LABEL[nextLabel].text}.`);
       } catch {
         setFailed(true);
       }
@@ -33,7 +36,7 @@ export function CardHeading({ title, customerId, label }: CardHeadingProps) {
   return (
     <div className="grid grid-cols-1 gap-3">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-        <h3 className="text-heading font-semibold">{title}</h3>
+        <h3 className="text-emphasis font-semibold">{title}</h3>
         <span className="relative">
           <select
             aria-label="Jenis chat"
@@ -43,7 +46,7 @@ export function CardHeading({ title, customerId, label }: CardHeadingProps) {
               setFailed(false);
               setNextLabel(event.target.value as RequestLabel);
             }}
-            className="min-h-11 cursor-pointer appearance-none rounded-full border border-border-strong bg-surface pr-8 pl-3 text-input font-semibold text-foreground-soft focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary lg:min-h-7 lg:text-small"
+            className="min-h-11 cursor-pointer appearance-none rounded-full border border-border-control bg-surface pr-8 pl-3 text-input font-semibold text-foreground-soft focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary lg:min-h-7 lg:text-small"
           >
             {Object.entries(REQUEST_LABEL).map(([value, { text }]) => (
               <option key={value} value={value}>

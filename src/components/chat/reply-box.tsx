@@ -59,11 +59,11 @@ export function ReplyBox({
   return (
     <form
       onSubmit={submit}
-      className={`grid max-h-[70dvh] shrink-0 gap-2 overflow-y-auto border-t border-border bg-surface px-3 py-2 lg:px-6 lg:py-3 ${className}`}
+      className={`relative z-1 mx-2 -mt-16 mb-2 grid max-h-[70dvh] shrink-0 gap-2 overflow-y-auto rounded-3xl bg-linear-to-b from-surface/90 to-surface/70 p-2 shadow-float backdrop-blur-xl lg:mx-4 lg:mb-3 ${className}`}
     >
       {draft && (
         <>
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center justify-between gap-3 pl-3">
             <p className="font-semibold">{draft.title}</p>
             <Button variant="ghost" onClick={draft.onCancel}>
               Batal
@@ -86,9 +86,16 @@ export function ReplyBox({
           value={text}
           onChange={(event) => onTextChange(event.target.value)}
           onKeyDown={handleKeyDown}
-          className={`field-sizing-content min-h-11 min-w-0 flex-1 resize-none rounded-[1.375rem] bg-background px-4 py-2.5 text-input ring-1 ring-border-strong ring-inset placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary lg:min-h-9 lg:rounded-[1.125rem] lg:py-2 ${editingDraft ? "max-h-60" : "max-h-33"}`}
+          className={`field-sizing-content min-h-11 min-w-0 flex-1 resize-none rounded-[1.375rem] bg-[#f3f7fc] px-4 py-2.5 text-input placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary lg:min-h-9.5 ${editingDraft ? "max-h-60" : "max-h-33"}`}
         />
-        <Button type="submit" variant="primary" iconOnly aria-label="Kirim" disabled={!text.trim()}>
+        <Button
+          type="submit"
+          variant="primary"
+          iconOnly
+          aria-label="Kirim"
+          className="lg:size-9"
+          disabled={!text.trim()}
+        >
           <SendIcon />
         </Button>
       </div>

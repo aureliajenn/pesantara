@@ -33,6 +33,7 @@ export type ChatSummary = {
   label: RequestLabel;
   status: RequestStatus;
   unreadCount: number;
+  orderCount: number;
   lastMessage: Message;
 };
 
@@ -245,6 +246,9 @@ export type OrderLine = {
   amount: number;
 };
 
+// The message that confirms the order to the customer.
+export type ReplyStatus = "SENT" | "PENDING" | "SKIPPED";
+
 export type Order = {
   orderNumber: string;
   customerId: string;
@@ -262,6 +266,8 @@ export type Order = {
   cancelReason: string | null;
   orderedAt: string;
   approvedBy: string;
+  replyStatus: ReplyStatus;
+  steps: ProcessStep[];
 };
 
 export type ShopOrderSummary = {
@@ -317,6 +323,7 @@ export type Promotion = {
   validUntil: string | null;
   // Exactly what the customer gets or got.
   message: string;
+  sentAt: string | null;
   deliveryStatus: DeliveryStatus | null;
   answer: string | null;
   note: string | null;
@@ -335,6 +342,20 @@ export type PromotionShop = {
 };
 
 export type PromotionProduct = Omit<PromotionItem, "discountPercent" | "offerPrice">;
+
+// A shop or product that is typed by name is added together with the promotion.
+export type NewPromotion = {
+  shop: { id: string } | { name: string; phone: string };
+  product?: { sku: string; productName: string; variant: string; price: number; quantity: number };
+  items: PromotionDraftItem[];
+};
+
+export type NewPromotionProblem =
+  | "CHANGED"
+  | "SHOP_TAKEN"
+  | "PHONE_TAKEN"
+  | "SKU_TAKEN"
+  | "NAME_TAKEN";
 
 export type PromotionSearch = { running: boolean; foundCount: number };
 
@@ -406,6 +427,8 @@ export type Customer = {
   discountPercent: number;
   // Null when the shop has no account for the agent website.
   phone: string | null;
+  // A number given by sales before the shop has an account.
+  contactPhone: string | null;
   acceptsPromotions: boolean;
   // Null while the shop never changed it.
   consent: PromotionConsent | null;

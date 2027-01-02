@@ -3,17 +3,17 @@
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { EditIcon, PlusIcon, TrashIcon } from "@/components/icons";
+import { useNotice } from "@/components/layout/notice";
 import { DeleteTerm } from "@/components/settings/delete-term";
 import { TermForm } from "@/components/settings/term-form";
-import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/ui/data-table";
 import { SearchField } from "@/components/ui/search-field";
 import { EmptyState } from "@/components/ui/states";
-import { formatDate } from "@/lib/format";
+import { formatShortDate } from "@/lib/format";
 import type { LearnedTerm } from "@/lib/types";
 
-const SOURCES = { LEARNED: "Dari pesanan", MANUAL: "Ditambah sales" };
+const SOURCES = { LEARNED: "Dipelajari AI", MANUAL: "Ditambah manual" };
 
 export type TermChoices = {
   products: string[];
@@ -25,7 +25,7 @@ export function TermSettings({ terms, choices }: { terms: LearnedTerm[]; choices
   const [search, setSearch] = useState(() => params.get("cari") ?? "");
   const [editing, setEditing] = useState<LearnedTerm | "NEW" | null>(null);
   const [deleting, setDeleting] = useState<LearnedTerm | null>(null);
-  const [notice, setNotice] = useState("");
+  const { showNotice, hideNotice } = useNotice();
 
   const words = search.trim().toLowerCase().split(/\s+/);
   const visible = terms.filter(({ term, productName, customerName }) =>
@@ -33,26 +33,25 @@ export function TermSettings({ terms, choices }: { terms: LearnedTerm[]; choices
   );
 
   function finish(message: string) {
-    setNotice(message);
+    showNotice(message);
     setEditing(null);
     setDeleting(null);
   }
 
   return (
     <>
-      {notice && <Alert tone="success">{notice}</Alert>}
-      <div className="flex flex-wrap gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <SearchField
-          label="Cari istilah, barang, atau toko"
+          label="Cari istilah, arti, atau toko"
           value={search}
           onValueChange={setSearch}
-          className="grow basis-60"
+          className="grow max-md:basis-full md:max-w-95"
         />
         <Button
           variant="primary"
           leadingIcon={<PlusIcon />}
           onClick={() => {
-            setNotice("");
+            hideNotice();
             setEditing("NEW");
           }}
         >
@@ -71,13 +70,13 @@ export function TermSettings({ terms, choices }: { terms: LearnedTerm[]; choices
             {
               key: "term",
               header: "Istilah",
-              width: "22%",
+              width: "16%",
               cell: ({ term }) => <span className="font-semibold wrap-anywhere">{term}</span>,
             },
             {
               key: "product",
               header: "Artinya",
-              width: "24%",
+              width: "21%",
               cell: ({ productName, inStock }) => (
                 <>
                   <span className="block wrap-anywhere">{productName}</span>
@@ -89,43 +88,45 @@ export function TermSettings({ terms, choices }: { terms: LearnedTerm[]; choices
             },
             { key: "shop", header: "Toko", cell: ({ customerName }) => customerName },
             {
+              key: "source",
+              header: "Asal",
+              width: "16%",
+              cell: ({ source }) => SOURCES[source],
+            },
+            {
               key: "saved",
               header: "Disimpan",
-              cell: ({ source, savedAt }) => (
-                <>
-                  <span className="block">{formatDate(savedAt)}</span>
-                  <span className="text-small text-muted">{SOURCES[source]}</span>
-                </>
-              ),
+              width: "15%",
+              cell: ({ savedAt }) => formatShortDate(savedAt),
             },
             {
               key: "action",
-              header: "Tindakan",
-              align: "end",
+              header: "Aksi",
               actions: true,
               cell: (term) => (
-                <div className="flex gap-2 xl:justify-end">
+                <div className="flex gap-2">
                   <Button
-                    className="grow md:grow-0"
-                    leadingIcon={<EditIcon />}
+                    iconOnly
+                    className="text-primary! lg:size-9"
                     aria-label={`Ubah istilah ${term.term}, ${term.customerName}`}
                     onClick={() => {
-                      setNotice("");
+                      hideNotice();
                       setEditing(term);
                     }}
                   >
-                    Ubah
+                    <EditIcon />
                   </Button>
                   <Button
-                    className="grow md:grow-0"
-                    leadingIcon={<TrashIcon />}
+                    iconOnly
+                    variant="danger"
+                    className="lg:size-9"
                     aria-label={`Hapus istilah ${term.term}, ${term.customerName}`}
                     onClick={() => {
-                      setNotice("");
+                      hideNotice();
                       setDeleting(term);
                     }}
                   >
-                    Hapus
+                    <TrashIcon />
                   </Button>
                 </div>
               ),

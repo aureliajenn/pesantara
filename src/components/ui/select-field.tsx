@@ -1,6 +1,6 @@
 import type { ComponentProps } from "react";
 import { ChevronDownIcon } from "@/components/icons";
-import { CONTROL_CLASS, Field, type FieldProps } from "@/components/ui/field";
+import { controlClass, Field, type FieldProps } from "@/components/ui/field";
 
 type SelectOption = {
   value: string;
@@ -20,6 +20,7 @@ export function SelectField({
   hint,
   error,
   className,
+  size,
   options,
   placeholder,
   ...props
@@ -31,7 +32,7 @@ export function SelectField({
           <select
             {...props}
             {...control}
-            className={`${CONTROL_CLASS} cursor-pointer appearance-none truncate pr-10 lg:pr-9`}
+            className={`${controlClass(size)} cursor-pointer appearance-none truncate pr-10 lg:pr-9`}
           >
             {placeholder && <option value="">{placeholder}</option>}
             {options.map((option) => (

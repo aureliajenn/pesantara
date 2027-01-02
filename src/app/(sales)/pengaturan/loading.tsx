@@ -5,7 +5,7 @@ export default function SettingsLoading() {
   return (
     <>
       <PageHeader title="Pengaturan" />
-      <LoadingState label="Memuat pengaturan…" className="px-4 lg:px-6" />
+      <LoadingState label="Memuat pengaturan…" className="px-4 pt-4 lg:px-6" />
     </>
   );
 }

@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Logo } from "@/components/brand/logo";
+import { ButtonLink } from "@/components/ui/button-link";
 
 type AuthScreenProps = {
   audience: "sales" | "agent";
@@ -45,17 +46,14 @@ export function AuthScreen({ audience, title, description, children }: AuthScree
           <Logo tone={logoTone} className="h-7" />
         </Link>
       </div>
-      <div className="relative -mt-8 flex flex-1 flex-col rounded-t-4xl bg-surface px-6 pt-8 pb-6 lg:mt-0 lg:rounded-none lg:px-12 lg:py-2">
-        <Link
-          href={other.href}
-          className="absolute -top-42 right-4 inline-flex min-h-11 items-center rounded-full bg-surface px-5 font-semibold ring-1 ring-border-strong ring-inset hover:bg-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary lg:static lg:self-end"
-        >
+      <div className="relative -mt-8 flex flex-1 flex-col rounded-t-4xl bg-surface px-6 pt-8 pb-6 lg:mt-0 lg:rounded-none lg:px-12 lg:py-6">
+        <ButtonLink href={other.href} className="absolute -top-42 right-4 lg:static lg:self-end">
           {other.label}
-        </Link>
+        </ButtonLink>
         <div className="mx-auto grid w-full max-w-95 flex-1 content-start gap-4 lg:content-center">
-          <div>
-            <h1 className="text-[2rem] leading-tight font-bold tracking-tight">{title}</h1>
-            <p className="mt-2 text-emphasis text-foreground-soft">{description}</p>
+          <div className="mb-2">
+            <h1 className="text-display font-bold">{title}</h1>
+            <p className="mt-4 text-emphasis text-foreground-soft">{description}</p>
           </div>
           {children}
         </div>

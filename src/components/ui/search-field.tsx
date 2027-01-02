@@ -21,7 +21,7 @@ export function SearchField({
 
   return (
     <div className={`relative ${className}`}>
-      <SearchIcon className="pointer-events-none absolute inset-y-0 left-3 my-auto size-4 text-muted" />
+      <SearchIcon className="pointer-events-none absolute inset-y-0 left-4 my-auto size-4.25 text-muted" />
       <input
         {...props}
         ref={inputRef}
@@ -30,7 +30,7 @@ export function SearchField({
         placeholder={placeholder}
         value={value}
         onChange={(event) => onValueChange(event.target.value)}
-        className="block w-full min-h-11 rounded-full bg-surface pr-11 pl-9 text-input text-foreground ring-1 ring-border-strong ring-inset placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary lg:min-h-9 lg:pr-9 [&::-webkit-search-cancel-button]:hidden"
+        className="block w-full min-h-11 rounded-full bg-surface pr-11 pl-10 text-input text-foreground ring-1 ring-border-strong ring-inset placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary lg:min-h-9 lg:pr-9 [&::-webkit-search-cancel-button]:hidden"
       />
       {value && (
         <button
